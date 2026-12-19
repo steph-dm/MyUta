@@ -1,5 +1,16 @@
 import { graphql } from "@/gql";
 
+/** Lists refreshed after a take or library change (server-paginated, so refetching is required). */
+export const REVIEW_LISTS = [
+  "Reviews",
+  "Dashboard",
+  "Song",
+  "Songs",
+  "Artist",
+  "Artists",
+  "Favorites",
+];
+
 export const REVIEWS = graphql(`
   query Reviews($filter: ReviewFilter, $sort: ReviewSort, $limit: Int, $offset: Int) {
     reviews(filter: $filter, sort: $sort, limit: $limit, offset: $offset) {

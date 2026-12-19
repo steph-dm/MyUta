@@ -4,15 +4,22 @@ package app_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/steph-dm/MyUta/backend/internal/app"
+	"github.com/steph-dm/MyUta/backend/internal/apperror"
+	"github.com/steph-dm/MyUta/backend/internal/auth"
 	"github.com/steph-dm/MyUta/backend/internal/domain"
 	"github.com/steph-dm/MyUta/backend/internal/ocr"
+	"github.com/steph-dm/MyUta/backend/internal/reqctx"
+	"github.com/steph-dm/MyUta/backend/internal/storage"
 	tu "github.com/steph-dm/MyUta/backend/internal/testutil"
 )
 
@@ -327,4 +334,229 @@ func TestImportExportAndUploads(t *testing.T) {
 	if r := c.Do(`mutation{ searchYoutube(artist:"a", song:"b"){ videoId } }`, nil); r.Code() != "FEATURE_DISABLED" {
 		t.Fatalf("disabled search: %+v", r.Errors)
 	}
+}
+
+func TestPortableRepeatedTakes(t *testing.T) {
+	srv, _ := tu.Server(t, nil)
+	source := tu.NewClient(t, srv)
+	register(t, source, "original@example.com", "テスト")
+	const imp = `mutation($f: Upload!){importData(file:$f){reviewsImported reviewsDuplicate reviewsSkipped errors{field code}}}`
+	const row = `{"date":"2026-01-01","createdAt":"2026-01-01T00:00:00.123456+09:00","artist":"夜","song":"零","genres":["ANIME"],"score":0,"machineType":"KSTAGE","variant":"Hard","keyChange":-2,"notes":"=line\n次","details":{"pitch":0,"grade":"A"}}`
+	input := []byte(`{"version":2,"emptyArtists":["空"],"unreviewedSongs":[{"song":"未採点","artist":"夜","genres":["ANIME"]}],"reviews":[` + row + "," + row + `],"goals":[{"song":"未採点","artist":"夜","machineType":"DAM","targetScore":90}]}`)
+	r := tu.MustOK(t, source.Upload(imp, "f", "original.json", input))
+	if r.Number("importData", "reviewsImported") != 2 {
+		t.Fatalf("initial: %+v", r.Data)
+	}
+	for _, format := range []string{"json", "csv"} {
+		_, body := source.GetRaw("/export?format=" + format)
+		for _, secret := range []string{"original@example.com", "password_hash", "google_accounts", "session_id", "access_token"} {
+			if strings.Contains(string(body), secret) {
+				t.Fatal("private data in export")
+			}
+		}
+		target := tu.NewClient(t, srv)
+		register(t, target, format+"@example.com", "Recipient")
+		for pass := range 2 {
+			result := tu.MustOK(t, target.Upload(imp, "f", "restore."+format, body))
+			if result.Number("importData", "reviewsImported") != float64(2-2*pass) || result.Number("importData", "reviewsDuplicate") != float64(2*pass) {
+				t.Fatalf("%s pass %d: %+v", format, pass, result.Data)
+			}
+		}
+		_, check := target.GetRaw("/export?format=json")
+		for _, want := range []string{"2025-12-31T15:00:00.123456Z", `"pitch": 0`, `=line\n次`, "Hard"} {
+			if strings.Count(string(check), want) != 2 {
+				t.Fatalf("%s lost %s", format, want)
+			}
+		}
+		if format == "json" && (!strings.Contains(string(check), "未採点") || !strings.Contains(string(check), "空") || !strings.Contains(string(check), `"targetScore": 90`)) {
+			t.Fatal("library or goal lost")
+		}
+	}
+	for _, bad := range []string{"{}", `{"reviews":[]}{}`, `{"reviews":[`} {
+		if source.Upload(imp, "f", "bad.json", []byte(bad)).Reason() != "INVALID_IMPORT" {
+			t.Fatal("malformed import accepted")
+		}
+	}
+}
+
+func TestRecordingRetryIsolation(t *testing.T) {
+	srv, _ := tu.Server(t, nil)
+	c := tu.NewClient(t, srv)
+	register(t, c, "retry@example.com", "Retry")
+	song := newSong("Encore", "歌手")
+	song["requestId"] = "40b5e520-b6c0-4d00-b74d-545bfaaa0001"
+	input := map[string]any{"song": song, "review": take("2026-01-05", 0, "KSTAGE")}
+	ids := make(chan string, 2)
+	for range 2 {
+		go func() { ids <- c.Do(logReview, input).String("logReview", "id") }()
+	}
+	first, second := <-ids, <-ids
+	if first == "" || first != second {
+		t.Fatal("retry created more than one take")
+	}
+	input["review"] = take("2026-01-05", 1, "KSTAGE")
+	if c.Do(logReview, input).Reason() != "RECORDING_REQUEST" {
+		t.Fatal("changed payload reused key")
+	}
+	other := tu.NewClient(t, srv)
+	register(t, other, "another@example.com", "Another")
+	if tu.MustOK(t, other.Do(logReview, input)).String("logReview", "id") == first {
+		t.Fatal("cross-user retry")
+	}
+	input["review"] = take("2026-01-05", 0, "KSTAGE")
+	song["requestId"] = "40b5e520-b6c0-4d00-b74d-545bfaaa0002"
+	tu.MustOK(t, c.Do(logReview, input))
+	if tu.MustOK(t, c.Do("{reviews{totalCount}}", nil)).Number("reviews", "totalCount") != 2 {
+		t.Fatal("intentional repeat lost")
+	}
+}
+
+func TestConcurrentNewSongCreation(t *testing.T) {
+	srv, _ := tu.Server(t, nil)
+	c := tu.NewClient(t, srv)
+	register(t, c, "concurrent@example.com", "Concurrent")
+	// Pre-create artist so all goroutines race specifically on songs(artist_id, title_key).
+	tu.MustOK(t, c.Do(logReview, map[string]any{"song": newSong("Seed Song", "YOASOBI"), "review": take("2026-01-01", 80, "DAM")}))
+
+	const n = 8
+	errs := make(chan string, n)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Add(1)
+		go func(score float64) {
+			defer wg.Done()
+			<-start
+			r := c.Do(logReview, map[string]any{"song": newSong("Racing Song", "YOASOBI"), "review": take("2026-01-05", score, "DAM")})
+			if len(r.Errors) > 0 {
+				errs <- r.Errors[0].Message
+			}
+		}(80 + float64(i))
+	}
+	close(start)
+	wg.Wait()
+	close(errs)
+	for msg := range errs {
+		t.Fatalf("concurrent new-song logReview failed: %s", msg)
+	}
+	r := tu.MustOK(t, c.Do(`{ songs(filter:{search:"Racing Song"}){ totalCount items { reviewCount } } }`, nil))
+	if r.Number("songs", "totalCount") != 1 || r.Number("songs", "items", 0, "reviewCount") != n {
+		t.Fatalf("expected 1 song with %d reviews, got: %+v", n, r.Data)
+	}
+}
+
+func TestNulBytesNeverCause500(t *testing.T) {
+	srv, _ := tu.Server(t, nil)
+	c := tu.NewClient(t, srv)
+	register(t, c, "nul@example.com", "Nul\x00User")
+	rev := take("2026-01-05", 90, "DAM")
+	rev["notes"] = "great\x00take"
+	rev["variant"] = "var\x001"
+	rev["details"] = map[string]any{"grade": "S\x00+"}
+	tu.MustOK(t, c.Do(logReview, map[string]any{
+		"song":   newSong("Title\x00A", "Artist\x00B"),
+		"review": rev,
+	}))
+	tu.MustOK(t, c.Do(`{ reviews(filter:{search:"Title\u0000A"}){ totalCount } }`, nil))
+	tu.MustOK(t, c.Do(`{ songs(filter:{search:"Title\u0000A"}){ totalCount } }`, nil))
+	tu.MustOK(t, c.Do(`{ artists(filter:{search:"Artist\u0000B"}){ totalCount } }`, nil))
+}
+
+func TestSensitiveAccountMutationsRejectRevokedSession(t *testing.T) {
+	// Simulates the TOCTOU window where an initiating session is revoked
+	// (e.g. via concurrent LogoutEverywhere or ResetPassword) between Auth
+	// middleware and the final DB mutation after password verification.
+	t.Run("deleteAccount rejects revoked session", func(t *testing.T) {
+		srv, a := tu.Server(t, nil)
+		c := tu.NewClient(t, srv)
+		uid := register(t, c, "toctou-del@example.com", "DelUser")
+
+		// Revoke all sessions (as a concurrent ResetPassword / LogoutEverywhere would).
+		if err := a.Store.DeleteUserSessions(t.Context(), uid, ""); err != nil {
+			t.Fatal(err)
+		}
+		staleCtx := auth.WithIdentity(t.Context(), auth.Identity{UserID: uid, SessionID: "00000000-0000-0000-0000-000000000001"})
+		staleCtx = reqctx.WithResponseWriter(staleCtx, httptest.NewRecorder())
+		p := pw
+		err := a.Services.Account.DeleteAccount(staleCtx, &p)
+		var ae *apperror.AppError
+		if !errors.As(err, &ae) || ae.Code != apperror.CodeUnauthenticated {
+			t.Fatalf("expected UNAUTHENTICATED when deleting with revoked session, got %v", err)
+		}
+		if _, err := a.Store.GetUser(t.Context(), uid); err != nil {
+			t.Fatalf("account was deleted by a revoked session: %v", err)
+		}
+	})
+
+	t.Run("changeEmail immediate rejects revoked session", func(t *testing.T) {
+		srv, a := tu.Server(t, nil)
+		c := tu.NewClient(t, srv)
+		uid := register(t, c, "toctou-email@example.com", "EmailUser")
+
+		if err := a.Store.DeleteUserSessions(t.Context(), uid, ""); err != nil {
+			t.Fatal(err)
+		}
+		staleCtx := auth.WithIdentity(t.Context(), auth.Identity{UserID: uid, SessionID: "00000000-0000-0000-0000-000000000001"})
+		p := pw
+		_, err := a.Services.Account.ChangeEmail(staleCtx, "hijacked@example.com", &p)
+		var ae *apperror.AppError
+		if !errors.As(err, &ae) || ae.Code != apperror.CodeUnauthenticated {
+			t.Fatalf("expected UNAUTHENTICATED when changing email with revoked session, got %v", err)
+		}
+		u, err := a.Store.GetUser(t.Context(), uid)
+		if err != nil || u.Email != "toctou-email@example.com" {
+			t.Fatalf("email changed by revoked session: user=%+v err=%v", u, err)
+		}
+	})
+
+	t.Run("changeEmail with mailer rejects revoked session", func(t *testing.T) {
+		mailbox := &tu.Mailbox{}
+		srv, a := tu.Server(t, &app.Options{Mailer: mailbox})
+		c := tu.NewClient(t, srv)
+		uid := register(t, c, "toctou-mail@example.com", "MailUser")
+		beforeCount := len(mailbox.Sent)
+
+		if err := a.Store.DeleteUserSessions(t.Context(), uid, ""); err != nil {
+			t.Fatal(err)
+		}
+		staleCtx := auth.WithIdentity(t.Context(), auth.Identity{UserID: uid, SessionID: "00000000-0000-0000-0000-000000000001"})
+		p := pw
+		_, err := a.Services.Account.ChangeEmail(staleCtx, "hijacked2@example.com", &p)
+		var ae *apperror.AppError
+		if !errors.As(err, &ae) || ae.Code != apperror.CodeUnauthenticated {
+			t.Fatalf("expected UNAUTHENTICATED when mailing email change with revoked session, got %v", err)
+		}
+		if len(mailbox.Sent) != beforeCount {
+			t.Fatalf("verification mail sent for revoked session: got %d sent, want %d", len(mailbox.Sent), beforeCount)
+		}
+	})
+
+	t.Run("deleteAccount and changeEmail reject concurrently rotated password", func(t *testing.T) {
+		srv, a := tu.Server(t, nil)
+		c := tu.NewClient(t, srv)
+		uid := register(t, c, "toctou-rot@example.com", "RotUser")
+		u, err := a.Store.GetUser(t.Context(), uid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Simulate a session that is still live while password_hash was rotated underneath it.
+		if err := a.Store.SetPasswordHash(t.Context(), uid, "$2a$12$differenthashvalue000000000000000000000000000000000000"); err != nil {
+			t.Fatal(err)
+		}
+		// Retrieve live session ID from DB by creating a fresh session for this user.
+		liveSess := &storage.Session{ID: "00000000-0000-0000-0000-000000000002", UserID: uid, ExpiresAt: time.Now().Add(time.Hour)}
+		if err := a.Store.CreateSession(t.Context(), liveSess); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.Store.DeleteUser(t.Context(), uid, liveSess.ID, u.PasswordHash); !errors.Is(err, storage.ErrNotFound) {
+			t.Fatalf("DeleteUser accepted stale password hash: %v", err)
+		}
+		if err := a.Store.ReplaceEmail(t.Context(), uid, liveSess.ID, u.PasswordHash, "stale@example.com"); !errors.Is(err, storage.ErrNotFound) {
+			t.Fatalf("ReplaceEmail accepted stale password hash: %v", err)
+		}
+		after, err := a.Store.GetUser(t.Context(), uid)
+		if err != nil || after.Email != "toctou-rot@example.com" {
+			t.Fatalf("user mutated despite stale password hash: user=%+v err=%v", after, err)
+		}
+	})
 }

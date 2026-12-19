@@ -72,8 +72,12 @@ func (s *Store) SetPasswordHash(ctx context.Context, id, hash string) error {
 		Set("password_hash = ?", hash).Where("id = ?", id).Exec(ctx))
 }
 
-func (s *Store) DeleteUser(ctx context.Context, id string) error {
-	return mustAffect(s.db.NewDelete().Model((*storage.User)(nil)).Where("id = ?", id).Exec(ctx))
+// DeleteUser deletes the account only if the initiating session is still live
+// and the password hash has not changed while credentials were verified.
+func (s *Store) DeleteUser(ctx context.Context, userID, sessionID, previous string) error {
+	return mustAffect(s.db.ExecContext(ctx, `DELETE FROM users
+ WHERE id=? AND password_hash IS NOT DISTINCT FROM NULLIF(?,'')
+ AND EXISTS(SELECT FROM sessions WHERE id=? AND user_id=? AND expires_at>now())`, userID, previous, sessionID, userID))
 }
 
 // --- sessions ---------------------------------------------------------------------------------
@@ -110,6 +114,15 @@ func (s *Store) DeleteUserSessions(ctx context.Context, userID, exceptID string)
 }
 
 func (s *Store) DeleteExpiredSessions(ctx context.Context) (int, error) {
+	for range 20 {
+		res, err := s.db.ExecContext(ctx, "DELETE FROM google_requests WHERE digest IN (SELECT digest FROM google_requests WHERE expires_at<=now() ORDER BY expires_at LIMIT 500)")
+		if err != nil {
+			return 0, classify(err)
+		}
+		if n, _ := res.RowsAffected(); n < 500 {
+			break
+		}
+	}
 	res, err := s.db.NewDelete().Model((*storage.Session)(nil)).Where("expires_at <= now()").Exec(ctx)
 	if err != nil {
 		return 0, classify(err)
@@ -152,4 +165,24 @@ func mustAffect(res interface{ RowsAffected() (int64, error) }, err error) error
 		return storage.ErrNotFound
 	}
 	return nil
+}
+
+func (s *Store) ConsumeGoogleProof(ctx context.Context, userID, sessionID string) error {
+	return mustAffect(s.db.ExecContext(ctx, "UPDATE sessions SET google_proof_until=NULL WHERE id=? AND user_id=? AND expires_at>now() AND google_proof_until>now()", sessionID, userID))
+}
+
+// ReplaceEmail updates the e-mail only if the initiating session is still live
+// and the password hash has not changed while credentials were verified.
+func (s *Store) ReplaceEmail(ctx context.Context, userID, sessionID, previous, email string) error {
+	return mustAffect(s.db.ExecContext(ctx, `UPDATE users SET email=?, email_verified_at=NULL
+ WHERE id=? AND password_hash IS NOT DISTINCT FROM NULLIF(?,'')
+ AND EXISTS(SELECT FROM sessions WHERE id=? AND user_id=? AND expires_at>now())`, email, userID, previous, sessionID, userID))
+}
+
+// ReplacePassword fails if a concurrent reset revoked the initiating session
+// or changed the password while bcrypt was running.
+func (s *Store) ReplacePassword(ctx context.Context, userID, sessionID, previous, hash string) error {
+	return mustAffect(s.db.ExecContext(ctx, `UPDATE users SET password_hash=?
+ WHERE id=? AND password_hash IS NOT DISTINCT FROM NULLIF(?,'')
+ AND EXISTS(SELECT FROM sessions WHERE id=? AND user_id=? AND expires_at>now())`, hash, userID, previous, sessionID, userID))
 }

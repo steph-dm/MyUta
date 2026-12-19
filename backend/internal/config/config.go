@@ -28,7 +28,7 @@ const (
 	// MaxJSONBodyBytes limits ordinary GraphQL requests.
 	MaxJSONBodyBytes int64 = 1 << 20
 	// MaxImportRows caps the number of reviews in one import.
-	MaxImportRows = 5000
+	MaxImportRows = 10000
 
 	minSecretBytes = 32
 )
@@ -52,16 +52,17 @@ type SMTP struct {
 func (s SMTP) Enabled() bool { return s.Host != "" }
 
 type Config struct {
-	Environment    string
-	DatabaseURL    string
-	JWTSecret      string
-	Port           int
-	CORSOrigins    []string
-	FrontendURL    string
-	TrustedProxies []netip.Prefix
-	SessionTTL     time.Duration
-	RunMigrations  bool
-	LogLevel       slog.Level
+	Environment            string
+	DatabaseURL            string
+	JWTSecret              string
+	GoogleID, GoogleSecret string
+	Port                   int
+	CORSOrigins            []string
+	FrontendURL            string
+	TrustedProxies         []netip.Prefix
+	SessionTTL             time.Duration
+	RunMigrations          bool
+	LogLevel               slog.Level
 
 	YouTubeAPIKey  string
 	AnthropicKey   string
@@ -97,6 +98,8 @@ func Load() (*Config, error) {
 	var err error
 	if cfg.Port, err = envInt("PORT", 4000); err != nil {
 		errs = append(errs, err)
+	} else if cfg.Port < 1 || cfg.Port > 65535 {
+		errs = append(errs, fmt.Errorf("PORT must be between 1 and 65535 (got %d)", cfg.Port))
 	}
 	if cfg.RunMigrations, err = envBool("RUN_MIGRATIONS", true); err != nil {
 		errs = append(errs, err)
@@ -124,7 +127,7 @@ func Load() (*Config, error) {
 	}
 	for _, o := range strings.Split(origins, ",") {
 		if o = strings.TrimRight(strings.TrimSpace(o), "/"); o != "" {
-			if u, err := url.Parse(o); err != nil || u.Scheme == "" || u.Host == "" {
+			if u, err := url.Parse(o); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 				errs = append(errs, fmt.Errorf("CORS_ORIGINS: %q is not an origin like https://example.com", o))
 				continue
 			}
@@ -159,6 +162,8 @@ func Load() (*Config, error) {
 	}
 	if cfg.SMTP.Port, err = envInt("SMTP_PORT", 587); err != nil {
 		errs = append(errs, err)
+	} else if cfg.SMTP.Port < 1 || cfg.SMTP.Port > 65535 {
+		errs = append(errs, fmt.Errorf("SMTP_PORT must be between 1 and 65535 (got %d)", cfg.SMTP.Port))
 	}
 	if cfg.SMTP.Enabled() {
 		if cfg.SMTP.From == "" {
@@ -171,6 +176,17 @@ func Load() (*Config, error) {
 
 	if len(errs) > 0 {
 		return nil, errors.Join(errs...)
+	}
+	id, secret := strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID")), strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_SECRET"))
+	if id != "" || secret != "" {
+		u, e := url.Parse(cfg.FrontendURL)
+		local := e == nil && cfg.IsDevelopment() && u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1")
+		if id == "" || secret == "" || e != nil || u.Hostname() == "" || u.User != nil || cfg.FrontendURL != u.Scheme+"://"+u.Host || (u.Scheme != "https" && !local) {
+			slog.Warn("Google disabled: configure both credentials and a valid public origin")
+		} else {
+			cfg.GoogleID = id
+			cfg.GoogleSecret = secret
+		}
 	}
 	return cfg, nil
 }

@@ -89,23 +89,23 @@ func (r *mutationResolver) UpdateProfile(ctx context.Context, input model.Profil
 }
 
 // ChangeEmail is the resolver for the changeEmail field.
-func (r *mutationResolver) ChangeEmail(ctx context.Context, newEmail string, password string) (*service.ChangeEmailResult, error) {
+func (r *mutationResolver) ChangeEmail(ctx context.Context, newEmail string, password *string) (*service.ChangeEmailResult, error) {
 	return r.Services.Account.ChangeEmail(ctx, newEmail, password)
 }
 
 // ChangePassword is the resolver for the changePassword field.
-func (r *mutationResolver) ChangePassword(ctx context.Context, currentPassword string, newPassword string) (bool, error) {
+func (r *mutationResolver) ChangePassword(ctx context.Context, currentPassword *string, newPassword string) (bool, error) {
 	return true, r.Services.Account.ChangePassword(ctx, currentPassword, newPassword)
 }
 
 // DeleteAccount is the resolver for the deleteAccount field.
-func (r *mutationResolver) DeleteAccount(ctx context.Context, password string) (bool, error) {
+func (r *mutationResolver) DeleteAccount(ctx context.Context, password *string) (bool, error) {
 	return true, r.Services.Account.DeleteAccount(ctx, password)
 }
 
 // LogReview is the resolver for the logReview field.
 func (r *mutationResolver) LogReview(ctx context.Context, song model.SongRefInput, review model.ReviewInput) (*storage.Review, error) {
-	return r.Services.Reviews.LogReview(ctx, service.SongRef{SongID: song.SongID, Song: songInput(song.Song)}, reviewInput(review))
+	return r.Services.Reviews.LogReview(ctx, service.SongRef{RequestID: song.RequestID, SongID: song.SongID, Song: songInput(song.Song)}, reviewInput(review))
 }
 
 // UpdateReview is the resolver for the updateReview field.

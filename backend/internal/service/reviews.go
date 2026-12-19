@@ -1,10 +1,14 @@
 package service
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"slices"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -69,8 +73,9 @@ func (in ReviewInput) apply(r *storage.Review, now time.Time) error {
 // name and title. A described song is reused when it exists (genres and link
 // are only filled in if they were empty) and created otherwise.
 type SongRef struct {
-	SongID *string
-	Song   *SongInput
+	RequestID *string
+	SongID    *string
+	Song      *SongInput
 }
 
 // LogReview records a take, creating the artist and song when needed, all in
@@ -98,7 +103,34 @@ func (s *ReviewService) LogReview(ctx context.Context, ref SongRef, in ReviewInp
 		return nil, apperror.BadInput(apperror.ReasonSongRequired, "song", "Choose a song")
 	}
 
+	if ref.RequestID != nil {
+		key, e := uuid.Parse(*ref.RequestID)
+		if e != nil || key == uuid.Nil {
+			return nil, apperror.BadInput(apperror.ReasonRecordingRequest, "requestId", "Invalid recording request")
+		}
+		canonical := key.String()
+		r.RequestID = &canonical
+		payload, e := json.Marshal([]any{ref.SongID, ref.Song, in})
+		if e != nil {
+			return nil, e
+		}
+		digest := sha256.Sum256(payload)
+		r.RequestDigest = digest[:]
+	}
 	err = s.d.Store.InTx(ctx, func(tx storage.Store) error {
+		if r.RequestID != nil {
+			previous, e := tx.LockRecording(ctx, id.UserID, *r.RequestID)
+			if e == nil {
+				if !bytes.Equal(previous.RequestDigest, r.RequestDigest) {
+					return apperror.Conflict(apperror.ReasonRecordingRequest, "requestId", "Recording request already used")
+				}
+				r = previous
+				return nil
+			}
+			if !errors.Is(e, storage.ErrNotFound) {
+				return e
+			}
+		}
 		if ref.SongID != nil {
 			if _, err := tx.GetSong(ctx, id.UserID, *ref.SongID); err != nil {
 				return notFound(err, "Song")
@@ -235,7 +267,15 @@ func (s *ReviewService) ListReviews(ctx context.Context, f storage.ReviewFilter,
 			return nil, 0, err
 		}
 	}
+	f.Search = clipSearch(f.Search)
 	return s.d.Store.ListReviews(ctx, id.UserID, f, sort, p)
+}
+
+func clipSearch(q string) string {
+	if utf8.RuneCountInString(q) <= validator.TitleMaxChars {
+		return q
+	}
+	return string([]rune(q)[:validator.TitleMaxChars])
 }
 
 func (s *ReviewService) DashboardStats(ctx context.Context) (*storage.DashboardStats, error) {

@@ -136,9 +136,9 @@ type ComplexityRoot struct {
 	}
 
 	Mutation struct {
-		ChangeEmail             func(childComplexity int, newEmail string, password string) int
-		ChangePassword          func(childComplexity int, currentPassword string, newPassword string) int
-		DeleteAccount           func(childComplexity int, password string) int
+		ChangeEmail             func(childComplexity int, newEmail string, password *string) int
+		ChangePassword          func(childComplexity int, currentPassword *string, newPassword string) int
+		DeleteAccount           func(childComplexity int, password *string) int
 		DeleteArtist            func(childComplexity int, id string) int
 		DeleteReviews           func(childComplexity int, ids []string) int
 		DeleteSong              func(childComplexity int, id string) int
@@ -284,9 +284,9 @@ type MutationResolver interface {
 	VerifyEmail(ctx context.Context, token string) (bool, error)
 	ResendVerificationEmail(ctx context.Context) (bool, error)
 	UpdateProfile(ctx context.Context, input model.ProfileInput) (*storage.User, error)
-	ChangeEmail(ctx context.Context, newEmail string, password string) (*service.ChangeEmailResult, error)
-	ChangePassword(ctx context.Context, currentPassword string, newPassword string) (bool, error)
-	DeleteAccount(ctx context.Context, password string) (bool, error)
+	ChangeEmail(ctx context.Context, newEmail string, password *string) (*service.ChangeEmailResult, error)
+	ChangePassword(ctx context.Context, currentPassword *string, newPassword string) (bool, error)
+	DeleteAccount(ctx context.Context, password *string) (bool, error)
 	LogReview(ctx context.Context, song model.SongRefInput, review model.ReviewInput) (*storage.Review, error)
 	UpdateReview(ctx context.Context, id string, input model.ReviewInput) (*storage.Review, error)
 	DeleteReviews(ctx context.Context, ids []string) (int, error)
@@ -699,7 +699,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Mutation.ChangeEmail(childComplexity, args["newEmail"].(string), args["password"].(string)), true
+		return e.ComplexityRoot.Mutation.ChangeEmail(childComplexity, args["newEmail"].(string), args["password"].(*string)), true
 	case "Mutation.changePassword":
 		if e.ComplexityRoot.Mutation.ChangePassword == nil {
 			break
@@ -710,7 +710,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Mutation.ChangePassword(childComplexity, args["currentPassword"].(string), args["newPassword"].(string)), true
+		return e.ComplexityRoot.Mutation.ChangePassword(childComplexity, args["currentPassword"].(*string), args["newPassword"].(string)), true
 	case "Mutation.deleteAccount":
 		if e.ComplexityRoot.Mutation.DeleteAccount == nil {
 			break
@@ -721,7 +721,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Mutation.DeleteAccount(childComplexity, args["password"].(string)), true
+		return e.ComplexityRoot.Mutation.DeleteAccount(childComplexity, args["password"].(*string)), true
 	case "Mutation.deleteArtist":
 		if e.ComplexityRoot.Mutation.DeleteArtist == nil {
 			break
@@ -1848,6 +1848,8 @@ input SongInput {
 
 """Either an existing song (songId) or a song described by artist and title."""
 input SongRefInput {
+  """Optional per-take UUID. Reuse only for an unchanged retry of logReview."""
+  requestId: ID
   songId: ID
   song: SongInput
 }
@@ -1890,9 +1892,10 @@ type Mutation {
   resendVerificationEmail: Boolean! @auth
 
   updateProfile(input: ProfileInput!): User! @auth
-  changeEmail(newEmail: String!, password: String!): ChangeEmailResult! @auth
-  changePassword(currentPassword: String!, newPassword: String!): Boolean! @auth
-  deleteAccount(password: String!): Boolean! @auth
+  """For Google-only accounts, omit the password after fresh, single-use Google verification."""
+  changeEmail(newEmail: String!, password: String): ChangeEmailResult! @auth
+  changePassword(currentPassword: String, newPassword: String!): Boolean! @auth
+  deleteAccount(password: String): Boolean! @auth
 
   """Records a take; creates the artist and song when needed. All or nothing."""
   logReview(song: SongRefInput!, review: ReviewInput!): Review! @auth
@@ -1936,7 +1939,7 @@ func (ec *executionContext) field_Mutation_changeEmail_args(ctx context.Context,
 		return nil, err
 	}
 	args["newEmail"] = arg0
-	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "password", ec.unmarshalNString2string)
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "password", ec.unmarshalOString2ᚖstring)
 	if err != nil {
 		return nil, err
 	}
@@ -1947,7 +1950,7 @@ func (ec *executionContext) field_Mutation_changeEmail_args(ctx context.Context,
 func (ec *executionContext) field_Mutation_changePassword_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "currentPassword", ec.unmarshalNString2string)
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "currentPassword", ec.unmarshalOString2ᚖstring)
 	if err != nil {
 		return nil, err
 	}
@@ -1963,7 +1966,7 @@ func (ec *executionContext) field_Mutation_changePassword_args(ctx context.Conte
 func (ec *executionContext) field_Mutation_deleteAccount_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "password", ec.unmarshalNString2string)
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "password", ec.unmarshalOString2ᚖstring)
 	if err != nil {
 		return nil, err
 	}
@@ -4572,7 +4575,7 @@ func (ec *executionContext) _Mutation_changeEmail(ctx context.Context, field gra
 		ec.fieldContext_Mutation_changeEmail,
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().ChangeEmail(ctx, fc.Args["newEmail"].(string), fc.Args["password"].(string))
+			return ec.Resolvers.Mutation().ChangeEmail(ctx, fc.Args["newEmail"].(string), fc.Args["password"].(*string))
 		},
 		func(ctx context.Context, next graphql.Resolver) graphql.Resolver {
 			directive0 := next
@@ -4632,7 +4635,7 @@ func (ec *executionContext) _Mutation_changePassword(ctx context.Context, field 
 		ec.fieldContext_Mutation_changePassword,
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().ChangePassword(ctx, fc.Args["currentPassword"].(string), fc.Args["newPassword"].(string))
+			return ec.Resolvers.Mutation().ChangePassword(ctx, fc.Args["currentPassword"].(*string), fc.Args["newPassword"].(string))
 		},
 		func(ctx context.Context, next graphql.Resolver) graphql.Resolver {
 			directive0 := next
@@ -4686,7 +4689,7 @@ func (ec *executionContext) _Mutation_deleteAccount(ctx context.Context, field g
 		ec.fieldContext_Mutation_deleteAccount,
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().DeleteAccount(ctx, fc.Args["password"].(string))
+			return ec.Resolvers.Mutation().DeleteAccount(ctx, fc.Args["password"].(*string))
 		},
 		func(ctx context.Context, next graphql.Resolver) graphql.Resolver {
 			directive0 := next
@@ -10422,13 +10425,20 @@ func (ec *executionContext) unmarshalInputSongRefInput(ctx context.Context, obj 
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"songId", "song"}
+	fieldsInOrder := [...]string{"requestId", "songId", "song"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
+		case "requestId":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("requestId"))
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.RequestID = data
 		case "songId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("songId"))
 			data, err := ec.unmarshalOID2ᚖstring(ctx, v)

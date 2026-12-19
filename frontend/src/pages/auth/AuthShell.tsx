@@ -18,7 +18,7 @@ export default function AuthShell({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
+    <main className="relative flex min-h-screen flex-col items-center justify-center bg-background p-4 pt-16">
       <div className="absolute top-4 right-4 flex items-center gap-3">
         <LanguageSelector />
         <ThemeToggle />
@@ -39,6 +39,6 @@ export default function AuthShell({
           {footer && <div className="text-center text-sm text-muted-foreground">{footer}</div>}
         </CardContent>
       </Card>
-    </div>
+    </main>
   );
 }

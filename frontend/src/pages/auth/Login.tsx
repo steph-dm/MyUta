@@ -1,3 +1,4 @@
+import { GoogleLogin } from "@/components/auth/Google";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import LoginForm from "@/components/auth/LoginForm";
@@ -35,6 +36,7 @@ export default function Login() {
         </>
       }
     >
+      <GoogleLogin next={next} />
       <LoginForm
         onSuccess={async (u) => {
           await signedIn(u);

@@ -24,6 +24,7 @@ func (s *LibraryService) ListArtists(ctx context.Context, f storage.ArtistFilter
 	if err := validator.Page(p.Limit, p.Offset); err != nil {
 		return nil, 0, err
 	}
+	f.Search = clipSearch(f.Search)
 	return s.d.Store.ListArtists(ctx, id.UserID, f, sort, p)
 }
 
@@ -54,6 +55,7 @@ func (s *LibraryService) ListSongs(ctx context.Context, f storage.SongFilter, so
 	if f.ArtistID != nil && !validator.IsUUID(*f.ArtistID) {
 		return []*storage.Song{}, 0, nil
 	}
+	f.Search = clipSearch(f.Search)
 	return s.d.Store.ListSongs(ctx, id.UserID, f, sort, p)
 }
 

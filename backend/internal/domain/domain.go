@@ -125,8 +125,9 @@ func (d *ScoreDetails) IsEmpty() bool {
 	return d.TotalPoints == nil && (d.Grade == nil || strings.TrimSpace(*d.Grade) == "")
 }
 
-// CleanText trims a display string and collapses runs of white space.
+// CleanText strips NUL bytes, trims a display string and collapses runs of white space.
 func CleanText(s string) string {
+	s = strings.ReplaceAll(s, "\x00", "")
 	return strings.Join(strings.FieldsFunc(s, unicode.IsSpace), " ")
 }
 

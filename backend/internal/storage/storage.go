@@ -49,7 +49,7 @@ type User struct {
 	ID                 string              `bun:"id,pk,type:uuid"`
 	Email              string              `bun:"email,notnull"`
 	Name               string              `bun:"name,notnull"`
-	PasswordHash       string              `bun:"password_hash,notnull"`
+	PasswordHash       string              `bun:"password_hash,nullzero"`
 	DefaultMachineType *domain.MachineType `bun:"default_machine_type"`
 	Language           *string             `bun:"language"`
 	EmailVerifiedAt    *time.Time          `bun:"email_verified_at"`
@@ -60,12 +60,13 @@ type User struct {
 type Session struct {
 	bun.BaseModel `bun:"table:sessions,alias:se"`
 
-	ID         string    `bun:"id,pk,type:uuid"`
-	UserID     string    `bun:"user_id,type:uuid,notnull"`
-	CreatedAt  time.Time `bun:"created_at,nullzero,notnull,default:current_timestamp"`
-	LastSeenAt time.Time `bun:"last_seen_at,nullzero,notnull,default:current_timestamp"`
-	ExpiresAt  time.Time `bun:"expires_at,notnull"`
-	UserAgent  *string   `bun:"user_agent"`
+	ID               string     `bun:"id,pk,type:uuid"`
+	UserID           string     `bun:"user_id,type:uuid,notnull"`
+	CreatedAt        time.Time  `bun:"created_at,nullzero,notnull,default:current_timestamp"`
+	LastSeenAt       time.Time  `bun:"last_seen_at,nullzero,notnull,default:current_timestamp"`
+	ExpiresAt        time.Time  `bun:"expires_at,notnull"`
+	UserAgent        *string    `bun:"user_agent"`
+	GoogleProofUntil *time.Time `bun:"google_proof_until"`
 }
 
 // Token purposes.
@@ -115,6 +116,8 @@ type Song struct {
 
 type Review struct {
 	bun.BaseModel `bun:"table:reviews,alias:r"`
+	RequestID     *string `bun:"request_id,type:uuid" json:"-"`
+	RequestDigest []byte  `bun:"request_digest" json:"-"`
 
 	ID          string               `bun:"id,pk,type:uuid"`
 	UserID      string               `bun:"user_id,type:uuid,notnull"`
@@ -284,6 +287,8 @@ type ExportGoal struct {
 type ExportData struct {
 	User            *User
 	Reviews         []*ExportReview
+	Library         []*ExportSong
+	EmptyArtists    []string
 	FavoriteSongs   []*ExportSong
 	FavoriteArtists []string
 	Goals           []*ExportGoal
@@ -301,15 +306,18 @@ type Store interface {
 	GetUserByEmail(ctx context.Context, email string) (*User, error)
 	UpdateProfile(ctx context.Context, id string, upd ProfileUpdate) error
 	SetEmail(ctx context.Context, id, email string, verified bool) error
+	ReplaceEmail(ctx context.Context, userID, sessionID, previous, email string) error
 	MarkEmailVerified(ctx context.Context, id, email string) error
+	ReplacePassword(ctx context.Context, userID, sessionID, previous, hash string) error
 	SetPasswordHash(ctx context.Context, id, hash string) error
-	DeleteUser(ctx context.Context, id string) error
+	DeleteUser(ctx context.Context, userID, sessionID, previous string) error
 
 	CreateSession(ctx context.Context, s *Session) error
 	GetSession(ctx context.Context, id string) (*Session, error)
 	ExtendSession(ctx context.Context, id string, expiresAt time.Time) error
 	DeleteSession(ctx context.Context, id string) error
 	DeleteUserSessions(ctx context.Context, userID, exceptID string) error
+	ConsumeGoogleProof(ctx context.Context, userID, sessionID string) error
 	DeleteExpiredSessions(ctx context.Context) (int, error)
 
 	CreateAuthToken(ctx context.Context, t *AuthToken) error
@@ -340,6 +348,7 @@ type Store interface {
 	SongCountsByArtistIDs(ctx context.Context, userID string, artistIDs []string) (map[string]int, error)
 	ListFavoriteSongs(ctx context.Context, userID string) ([]*Song, error)
 
+	LockRecording(ctx context.Context, userID, requestID string) (*Review, error)
 	CreateReview(ctx context.Context, r *Review) error
 	UpdateReview(ctx context.Context, r *Review) error
 	GetReview(ctx context.Context, userID, id string) (*Review, error)
@@ -348,7 +357,8 @@ type Store interface {
 	ReviewsBySongIDs(ctx context.Context, userID string, songIDs []string) ([]*Review, error)
 	ReviewCountsBySongIDs(ctx context.Context, userID string, songIDs []string) (map[string]int, error)
 	BestScores(ctx context.Context, userID string, songIDs []string) (map[SongMachine]float64, error)
-	ReviewExists(ctx context.Context, r *Review) (bool, error)
+	ImportSnapshot(ctx context.Context, userID string) ([]Review, error)
+	InsertTakes(ctx context.Context, rows []*Review) error
 
 	SetSongFavorite(ctx context.Context, userID, songID string, favorite bool) error
 	SetArtistFavorite(ctx context.Context, userID, artistID string, favorite bool) error

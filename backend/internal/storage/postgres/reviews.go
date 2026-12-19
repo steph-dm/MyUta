@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 
 	"github.com/uptrace/bun"
@@ -128,14 +129,27 @@ func (s *Store) BestScores(ctx context.Context, userID string, songIDs []string)
 	return out, classify(err)
 }
 
-// ReviewExists reports whether the same take was already recorded (used by
-// import to skip duplicates).
-func (s *Store) ReviewExists(ctx context.Context, r *storage.Review) (bool, error) {
-	ok, err := s.db.NewSelect().Model((*storage.Review)(nil)).
-		Where("user_id = ? AND song_id = ? AND performed_on = ? AND machine_type = ? AND score = ? AND key_change = ?",
-			r.UserID, r.SongID, r.PerformedOn.Format("2006-01-02"), r.MachineType, r.Score, r.KeyChange).
-		Exists(ctx)
-	return ok, classify(err)
+// ImportSnapshot serializes imports for this account. Compare with the
+// pre-import multiset so identical takes within a backup survive restoration.
+func (s *Store) ImportSnapshot(ctx context.Context, userID string) ([]storage.Review, error) {
+	if _, err := s.db.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended(?,1))", userID); err != nil {
+		return nil, classify(err)
+	}
+	var rows []storage.Review
+	err := s.db.NewSelect().Model(&rows).Where("user_id=?", userID).Scan(ctx)
+	return rows, classify(err)
+}
+
+func (s *Store) InsertTakes(ctx context.Context, rows []*storage.Review) error {
+	for len(rows) > 0 {
+		n := min(len(rows), 200)
+		batch := rows[:n]
+		if _, err := s.db.NewInsert().Model(&batch).Returning("NULL").Exec(ctx); err != nil {
+			return classify(err)
+		}
+		rows = rows[n:]
+	}
+	return nil
 }
 
 // DashboardStats computes every dashboard number in one round trip.
@@ -143,7 +157,13 @@ func (s *Store) ReviewExists(ctx context.Context, r *storage.Review) (bool, erro
 func (s *Store) DashboardStats(ctx context.Context, userID string) (*storage.DashboardStats, error) {
 	var raw []byte
 	err := s.db.NewRaw(`
-WITH r AS (SELECT * FROM reviews WHERE user_id = ?0),
+WITH r AS (SELECT song_id, performed_on, created_at, score, machine_type, issues FROM reviews WHERE user_id = ?0),
+summary AS (
+  SELECT count(*) AS total_reviews,
+         count(DISTINCT performed_on) FILTER (WHERE performed_on > current_date - 30) AS last30,
+         count(DISTINCT performed_on) FILTER (WHERE performed_on <= current_date - 30 AND performed_on > current_date - 60) AS prev30
+    FROM r
+),
 machines AS (
   SELECT machine_type, count(*) AS n, round(avg(score), 3) AS avg, max(score) AS best
     FROM r GROUP BY machine_type
@@ -162,18 +182,17 @@ practiced AS (
    LIMIT 1
 )
 SELECT json_build_object(
-  'totalReviews', (SELECT count(*) FROM r),
+  'totalReviews', summary.total_reviews,
   'totalSongs', (SELECT count(*) FROM songs WHERE user_id = ?0),
   'totalArtists', (SELECT count(*) FROM artists WHERE user_id = ?0),
-  'sessionsLast30Days', (SELECT count(DISTINCT performed_on) FROM r WHERE performed_on > current_date - 30),
-  'sessionsPrev30Days', (SELECT count(DISTINCT performed_on) FROM r
-                          WHERE performed_on <= current_date - 30 AND performed_on > current_date - 60),
+  'sessionsLast30Days', summary.last30,
+  'sessionsPrev30Days', summary.prev30,
   'mostPracticed', (SELECT json_build_object('songId', song_id, 'title', title, 'artistName', name, 'count', n) FROM practiced),
   'commonIssues', COALESCE((SELECT json_agg(json_build_object('issue', issue, 'count', n) ORDER BY n DESC, issue) FROM issues), '[]'),
   'machineStats', COALESCE((SELECT json_agg(json_build_object('machineType', m.machine_type, 'reviewCount', m.n,
                                              'averageScore', m.avg, 'bestScore', m.best) ORDER BY mt.sort_order)
                               FROM machines m JOIN machine_types mt ON mt.code = m.machine_type), '[]')
-)`, userID).Scan(ctx, &raw)
+) FROM summary`, userID).Scan(ctx, &raw)
 	if err != nil {
 		return nil, classify(err)
 	}
@@ -185,6 +204,19 @@ SELECT json_build_object(
 }
 
 func (s *Store) ExportData(ctx context.Context, userID string) (*storage.ExportData, error) {
+	if _, inTx := s.db.(bun.Tx); !inTx {
+		var out *storage.ExportData
+		err := s.root.RunInTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true}, func(ctx context.Context, tx bun.Tx) error {
+			var e error
+			out, e = (&Store{db: tx, root: s.root}).exportData(ctx, userID)
+			return e
+		})
+		return out, classify(err)
+	}
+	return s.exportData(ctx, userID)
+}
+
+func (s *Store) exportData(ctx context.Context, userID string) (*storage.ExportData, error) {
 	user, err := s.GetUser(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -213,6 +245,27 @@ func (s *Store) ExportData(ctx context.Context, userID string) (*storage.ExportD
 		out.Reviews = append(out.Reviews, &storage.ExportReview{
 			Review: &rev, SongTitle: row.SongTitle, ArtistName: row.ArtistName, Genres: row.Genres, YouTubeURL: row.YouTubeURL,
 		})
+	}
+
+	err = s.db.NewSelect().TableExpr("artists AS a").ColumnExpr("a.name").Where("a.user_id=? AND NOT EXISTS(SELECT FROM songs s WHERE s.user_id=a.user_id AND s.artist_id=a.id)", userID).OrderExpr("a.name_key").Scan(ctx, &out.EmptyArtists)
+	if err != nil {
+		return nil, classify(err)
+	}
+	var library []struct {
+		Title      string
+		ArtistName string
+		Genres     []domain.Genre `bun:"genres,array"`
+		YouTubeURL *string        `bun:"youtube_url"`
+	}
+	err = s.db.NewSelect().TableExpr("songs AS s").ColumnExpr("s.title,a.name AS artist_name,s.genres,s.youtube_url").
+		Join("JOIN artists AS a ON a.id=s.artist_id").
+		Where("s.user_id=? AND NOT EXISTS(SELECT FROM reviews r WHERE r.user_id=s.user_id AND r.song_id=s.id)", userID).
+		OrderExpr("a.name_key,s.title_key").Scan(ctx, &library)
+	if err != nil {
+		return nil, classify(err)
+	}
+	for _, song := range library {
+		out.Library = append(out.Library, &storage.ExportSong{SongTitle: song.Title, ArtistName: song.ArtistName, Genres: song.Genres, YouTubeURL: song.YouTubeURL})
 	}
 
 	var favs []struct {
@@ -256,4 +309,14 @@ func (s *Store) ExportData(ctx context.Context, userID string) (*storage.ExportD
 		out.Goals = append(out.Goals, &storage.ExportGoal{SongTitle: g.Title, ArtistName: g.ArtistName, MachineType: g.MachineType, TargetScore: g.TargetScore})
 	}
 	return out, nil
+}
+
+// LockRecording serializes only retries of one take for this user.
+func (s *Store) LockRecording(ctx context.Context, userID, requestID string) (*storage.Review, error) {
+	if _, err := s.db.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended(?,2))", userID+requestID); err != nil {
+		return nil, classify(err)
+	}
+	var row storage.Review
+	err := s.db.NewSelect().Model(&row).Where("user_id=? AND request_id=?", userID, requestID).Scan(ctx)
+	return &row, classify(err)
 }

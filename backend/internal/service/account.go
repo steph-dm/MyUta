@@ -162,7 +162,7 @@ func (s *AccountService) Login(ctx context.Context, email, password string) (*st
 		return apperror.InvalidCredentials()
 	}
 	u, err := s.d.Store.GetUserByEmail(ctx, email)
-	if errors.Is(err, storage.ErrNotFound) {
+	if errors.Is(err, storage.ErrNotFound) || (err == nil && u.PasswordHash == "") {
 		auth.DummyCompare(password) // same response time as a wrong password
 		return nil, fail()
 	}
@@ -255,7 +255,7 @@ func (s *AccountService) UpdateProfile(ctx context.Context, in ProfileInput) (*s
 }
 
 // checkPassword verifies the caller's password, counting failures for rule.
-func (s *AccountService) checkPassword(ctx context.Context, rule ratelimit.Rule, field, password string) (*storage.User, error) {
+func (s *AccountService) checkPassword(ctx context.Context, rule ratelimit.Rule, field string, password *string) (*storage.User, error) {
 	id, err := caller(ctx)
 	if err != nil {
 		return nil, err
@@ -267,7 +267,13 @@ func (s *AccountService) checkPassword(ctx context.Context, rule ratelimit.Rule,
 	if err != nil {
 		return nil, notFound(err, "User")
 	}
-	if !auth.ComparePassword(password, u.PasswordHash) {
+	if u.PasswordHash == "" && password == nil {
+		if e := s.d.Store.ConsumeGoogleProof(ctx, id.UserID, id.SessionID); e != nil {
+			return nil, apperror.BadInput(apperror.ReasonGoogleProof, field, "Verify with Google again")
+		}
+		return u, nil
+	}
+	if password == nil || *password == "" || !auth.ComparePassword(*password, u.PasswordHash) {
 		s.d.Limiter.Fail(rule, id.UserID)
 		return nil, apperror.WrongPassword(field)
 	}
@@ -276,27 +282,39 @@ func (s *AccountService) checkPassword(ctx context.Context, rule ratelimit.Rule,
 
 // ChangePassword sets a new password, ends every other session and rotates
 // the current one (a new cookie is issued, so the user stays signed in).
-func (s *AccountService) ChangePassword(ctx context.Context, current, next string) error {
-	u, err := s.checkPassword(ctx, ratelimit.ChangePassword, "currentPassword", current)
-	if err != nil {
+func (s *AccountService) ChangePassword(ctx context.Context, current *string, next string) error {
+	if err := validator.Password(next, "newPassword"); err != nil {
 		return err
 	}
-	if err := validator.Password(next, "newPassword"); err != nil {
+	u, err := s.checkPassword(ctx, ratelimit.ChangePassword, "currentPassword", current)
+	if err != nil {
 		return err
 	}
 	hash, err := auth.HashPassword(next)
 	if err != nil {
 		return err
 	}
-	if err := s.d.Store.SetPasswordHash(ctx, u.ID, hash); err != nil {
+	fresh := s.d.Sessions.NewSession(u.ID, reqctx.UserAgent(ctx))
+	err = s.d.Store.InTx(ctx, func(tx storage.Store) error {
+		id, _ := auth.FromContext(ctx)
+		if e := tx.ReplacePassword(ctx, u.ID, id.SessionID, u.PasswordHash, hash); e != nil {
+			return e
+		}
+		if e := tx.DeleteAuthTokens(ctx, u.ID, storage.TokenPasswordReset); e != nil {
+			return e
+		}
+		if e := tx.DeleteUserSessions(ctx, u.ID, ""); e != nil {
+			return e
+		}
+		return tx.CreateSession(ctx, fresh)
+	})
+	if err != nil {
+		if errors.Is(err, storage.ErrNotFound) {
+			return apperror.Unauthenticated()
+		}
 		return err
 	}
-	_ = s.d.Store.DeleteAuthTokens(ctx, u.ID, storage.TokenPasswordReset)
-	if err := s.d.Sessions.EndOthers(ctx, u.ID, ""); err != nil {
-		return err
-	}
-	_, err = s.d.Sessions.Start(ctx, reqctx.ResponseWriter(ctx), u.ID, reqctx.UserAgent(ctx))
-	return err
+	return s.d.Sessions.Issue(reqctx.ResponseWriter(ctx), fresh)
 }
 
 // ChangeEmailResult tells the client whether a confirmation e-mail was sent
@@ -306,13 +324,13 @@ type ChangeEmailResult struct {
 	VerificationSent bool
 }
 
-func (s *AccountService) ChangeEmail(ctx context.Context, newEmail, password string) (*ChangeEmailResult, error) {
-	u, err := s.checkPassword(ctx, ratelimit.ChangeEmail, "password", password)
-	if err != nil {
-		return nil, err
-	}
+func (s *AccountService) ChangeEmail(ctx context.Context, newEmail string, password *string) (*ChangeEmailResult, error) {
 	email := validator.NormalizeEmail(newEmail)
 	if err := validator.Email(email); err != nil {
+		return nil, err
+	}
+	u, err := s.checkPassword(ctx, ratelimit.ChangeEmail, "password", password)
+	if err != nil {
 		return nil, err
 	}
 	if email == u.Email {
@@ -323,29 +341,57 @@ func (s *AccountService) ChangeEmail(ctx context.Context, newEmail, password str
 	} else if !errors.Is(err, storage.ErrNotFound) {
 		return nil, err
 	}
+	id, _ := auth.FromContext(ctx)
 	if s.d.Mailer != nil {
+		// Re-check that the initiating session and password hash survived bcrypt before mailing.
+		sess, err := s.d.Store.GetSession(ctx, id.SessionID)
+		if errors.Is(err, storage.ErrNotFound) || (err == nil && sess.UserID != u.ID) {
+			return nil, apperror.Unauthenticated()
+		}
+		if err != nil {
+			return nil, err
+		}
+		cur, err := s.d.Store.GetUser(ctx, u.ID)
+		if errors.Is(err, storage.ErrNotFound) || (err == nil && cur.PasswordHash != u.PasswordHash) {
+			return nil, apperror.Unauthenticated()
+		}
+		if err != nil {
+			return nil, err
+		}
 		// The address only changes once the link sent to it has been opened.
 		if err := s.sendVerification(ctx, u, email); err != nil {
 			return nil, apperror.Upstream(apperror.ReasonUpstreamFailed, "The confirmation e-mail could not be sent")
 		}
 		return &ChangeEmailResult{User: u, VerificationSent: true}, nil
 	}
-	if err := s.d.Store.SetEmail(ctx, u.ID, email, false); err != nil {
-		if storage.IsConflict(err, storage.ConstraintUserEmail) {
-			return nil, apperror.Conflict(apperror.ReasonEmailTaken, "email", "This email address is already registered")
+	if err := s.d.Store.InTx(ctx, func(tx storage.Store) error {
+		if err := tx.ReplaceEmail(ctx, u.ID, id.SessionID, u.PasswordHash, email); err != nil {
+			if storage.IsConflict(err, storage.ConstraintUserEmail) {
+				return apperror.Conflict(apperror.ReasonEmailTaken, "email", "This email address is already registered")
+			}
+			if errors.Is(err, storage.ErrNotFound) {
+				return apperror.Unauthenticated()
+			}
+			return err
 		}
+		return tx.DeleteAuthTokens(ctx, u.ID, storage.TokenPasswordReset)
+	}); err != nil {
 		return nil, err
 	}
 	u, err = s.d.Store.GetUser(ctx, u.ID)
 	return &ChangeEmailResult{User: u}, err
 }
 
-func (s *AccountService) DeleteAccount(ctx context.Context, password string) error {
+func (s *AccountService) DeleteAccount(ctx context.Context, password *string) error {
 	u, err := s.checkPassword(ctx, ratelimit.DeleteAccount, "password", password)
 	if err != nil {
 		return err
 	}
-	if err := s.d.Store.DeleteUser(ctx, u.ID); err != nil { // sessions, tokens and data cascade
+	id, _ := auth.FromContext(ctx)
+	if err := s.d.Store.DeleteUser(ctx, u.ID, id.SessionID, u.PasswordHash); err != nil { // sessions, tokens and data cascade
+		if errors.Is(err, storage.ErrNotFound) {
+			return apperror.Unauthenticated()
+		}
 		return err
 	}
 	s.d.Sessions.Clear(reqctx.ResponseWriter(ctx))
@@ -372,6 +418,10 @@ func (s *AccountService) RequestPasswordReset(ctx context.Context, email string)
 	if err != nil {
 		return err
 	}
+	if u.PasswordHash == "" {
+		return nil
+	}
+	_ = s.d.Store.DeleteAuthTokens(ctx, u.ID, storage.TokenPasswordReset)
 	token, hash := newToken()
 	if err := s.d.Store.CreateAuthToken(ctx, &storage.AuthToken{
 		ID: uuid.NewString(), UserID: u.ID, Purpose: storage.TokenPasswordReset,
@@ -405,17 +455,20 @@ func (s *AccountService) ResetPassword(ctx context.Context, token, newPassword s
 		if err != nil {
 			return err
 		}
-		if err := tx.SetPasswordHash(ctx, t.UserID, hash); err != nil {
-			return err
-		}
 		u, err := tx.GetUser(ctx, t.UserID)
 		if err != nil {
+			return err
+		}
+		if u.PasswordHash == "" {
+			return apperror.BadInput(apperror.ReasonInvalidToken, "token", "This link is invalid or has expired")
+		}
+		if err := tx.SetPasswordHash(ctx, t.UserID, hash); err != nil {
 			return err
 		}
 		if u.EmailVerifiedAt == nil { // opening the link proves the mailbox
 			_ = tx.MarkEmailVerified(ctx, u.ID, u.Email)
 		}
-		return s.d.Sessions.EndOthers(ctx, t.UserID, "")
+		return tx.DeleteUserSessions(ctx, t.UserID, "")
 	})
 }
 
@@ -444,7 +497,7 @@ func (s *AccountService) VerifyEmail(ctx context.Context, token string) error {
 			}
 			return err
 		}
-		return nil
+		return tx.DeleteAuthTokens(ctx, u.ID, storage.TokenPasswordReset)
 	})
 }
 

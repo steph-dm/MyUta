@@ -93,18 +93,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       // A network error is not "logged out": keep showing the loader and retry.
-      loading: loading && !data,
+      loading: (loading || !!error) && !data,
       sessionExpired,
       signedIn,
       logout,
     }),
-    [user, loading, data, sessionExpired, signedIn, logout],
+    [user, loading, error, data, sessionExpired, signedIn, logout],
   );
 
   useEffect(() => {
     if (!error || data) return;
-    const id = window.setTimeout(() => void refetch(), 5000);
-    return () => window.clearTimeout(id);
+    const id = window.setInterval(() => {
+      void refetch().catch(() => undefined);
+    }, 5000);
+    return () => window.clearInterval(id);
   }, [error, data, refetch]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

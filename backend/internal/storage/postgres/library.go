@@ -64,6 +64,9 @@ func (s *Store) MergeArtists(ctx context.Context, userID, sourceID, targetID str
 		`UPDATE songs k SET
 		   genres = (SELECT COALESCE(array_agg(DISTINCT g ORDER BY g), '{}') FROM songs x, unnest(x.genres) g
 		              WHERE x.id = k.id OR x.id IN (SELECT dup_id FROM merge_pairs WHERE keep_id = k.id)),
+		   generated_youtube = CASE WHEN k.youtube_url IS NULL THEN COALESCE((SELECT d.generated_youtube FROM songs d JOIN merge_pairs m ON d.id = m.dup_id
+		                                                                       WHERE m.keep_id = k.id AND d.youtube_url IS NOT NULL LIMIT 1), k.generated_youtube)
+		                            ELSE k.generated_youtube END,
 		   youtube_url = COALESCE(k.youtube_url, (SELECT d.youtube_url FROM songs d JOIN merge_pairs m ON d.id = m.dup_id
 		                                           WHERE m.keep_id = k.id AND d.youtube_url IS NOT NULL LIMIT 1))
 		 WHERE k.id IN (SELECT keep_id FROM merge_pairs)`,
@@ -171,8 +174,16 @@ func (s *Store) CreateSong(ctx context.Context, song *storage.Song) error {
 	if song.Genres == nil {
 		song.Genres = []domain.Genre{}
 	}
-	_, err := s.db.NewInsert().Model(song).Returning("*").Exec(ctx)
-	return classify(err)
+	res, err := s.db.NewInsert().Model(song).
+		On("CONFLICT (artist_id, title_key) DO NOTHING").
+		Returning("*").Exec(ctx)
+	if err != nil {
+		return classify(err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return &storage.ConflictError{Constraint: storage.ConstraintSongTitle}
+	}
+	return nil
 }
 
 func (s *Store) UpdateSong(ctx context.Context, song *storage.Song) error {
@@ -213,7 +224,7 @@ func (s *Store) ListSongs(ctx context.Context, userID string, f storage.SongFilt
 	case storage.SongSortTitleDesc:
 		q = q.OrderExpr("s.title_key DESC, s.id")
 	case storage.SongSortRecent:
-		q = q.OrderExpr("(SELECT max(r.performed_on) FROM reviews r WHERE r.song_id = s.id) DESC NULLS LAST, s.created_at DESC, s.id")
+		q = q.OrderExpr("(SELECT max(r.performed_on) FROM reviews r WHERE r.user_id = s.user_id AND r.song_id = s.id) DESC NULLS LAST, s.created_at DESC, s.id")
 	default:
 		q = q.OrderExpr("s.title_key ASC, s.id")
 	}

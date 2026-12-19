@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { useMutation } from "@apollo/client";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -103,8 +104,17 @@ export function PersonalInfoCard({ user }: { user: UserFieldsFragment }) {
   );
 }
 
-export function EmailCard({ user }: { user: UserFieldsFragment }) {
+export function EmailCard({
+  user,
+  googleOnly,
+  onMethodsChange,
+}: {
+  googleOnly: boolean;
+  user: UserFieldsFragment;
+  onMethodsChange?: () => void;
+}) {
   const { t } = useTranslation("profile");
+  const navigate = useNavigate();
   const id = useId();
   const { mailEnabled } = useServerInfo();
   const [email, setEmail] = useState("");
@@ -119,10 +129,21 @@ export function EmailCard({ user }: { user: UserFieldsFragment }) {
     setErrors({});
     setSentTo(undefined);
     try {
-      const { data } = await change({ variables: { newEmail: email, password } });
+      const { data } = await change({
+        variables: { newEmail: email, password: googleOnly ? null : password },
+      });
       setPassword("");
-      if (data?.changeEmail.verificationSent) setSentTo(email.trim().toLowerCase());
-      else toast.success(t("email.changed"));
+      if (data?.changeEmail.verificationSent) {
+        const sent = email.trim().toLowerCase();
+        setSentTo(sent);
+        if (googleOnly) toast.success(t("email.sent", { email: sent }));
+      } else {
+        toast.success(t("email.changed"));
+      }
+      if (googleOnly) {
+        onMethodsChange?.();
+        navigate("/profile", { replace: true });
+      }
       setEmail("");
     } catch (err) {
       setErrors({ ...fieldErrors(err, t), form: errorMessage(err, t) });
@@ -136,8 +157,8 @@ export function EmailCard({ user }: { user: UserFieldsFragment }) {
           <Mail className="h-5 w-5" aria-hidden="true" /> {t("email.title")}
         </CardTitle>
         <CardDescription className="flex flex-wrap items-center gap-2">
-          <span>
-            {t("email.current")}: <strong>{user.email}</strong>
+          <span className="min-w-0 break-words">
+            {t("email.current")}: <strong className="break-all">{user.email}</strong>
           </span>
           {user.emailVerified ? (
             <span className="inline-flex items-center gap-1 text-green-700 dark:text-green-400">
@@ -186,21 +207,25 @@ export function EmailCard({ user }: { user: UserFieldsFragment }) {
               <FieldError id={`${id}-email-error`} message={errors.email} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor={`${id}-pw`}>{t("email.password")}</Label>
-              <Input
-                id={`${id}-pw`}
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                aria-invalid={!!errors.password}
-                aria-describedby={errors.password ? `${id}-pw-error` : undefined}
-              />
+              {!googleOnly && (
+                <>
+                  <Label htmlFor={`${id}-pw`}>{t("email.password")}</Label>
+                  <Input
+                    id={`${id}-pw`}
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    aria-invalid={!!errors.password}
+                    aria-describedby={errors.password ? `${id}-pw-error` : undefined}
+                  />
+                </>
+              )}
               <FieldError id={`${id}-pw-error`} message={errors.password} />
             </div>
           </div>
           <div className="flex justify-end">
-            <Button type="submit" disabled={loading || !email || !password}>
+            <Button type="submit" disabled={loading || !email || (!googleOnly && !password)}>
               {t("email.submit")}
             </Button>
           </div>
@@ -210,8 +235,15 @@ export function EmailCard({ user }: { user: UserFieldsFragment }) {
   );
 }
 
-export function PasswordCard() {
+export function PasswordCard({
+  googleOnly,
+  onMethodsChange,
+}: {
+  googleOnly: boolean;
+  onMethodsChange?: () => void;
+}) {
   const { t } = useTranslation("profile");
+  const navigate = useNavigate();
   const id = useId();
   const { passwordMinLength } = useServerInfo();
   const [current, setCurrent] = useState("");
@@ -229,10 +261,16 @@ export function PasswordCard() {
     setErrors(errs);
     if (Object.keys(errs).length) return;
     try {
-      await change({ variables: { currentPassword: current, newPassword: next } });
+      await change({
+        variables: { currentPassword: googleOnly ? null : current, newPassword: next },
+      });
       trackEvent({ name: "change_password" });
       toast.success(t("password.changed"));
       setCurrent("");
+      if (googleOnly) {
+        onMethodsChange?.();
+        navigate("/profile", { replace: true });
+      }
       setNext("");
       setConfirm("");
     } catch (err) {
@@ -283,13 +321,14 @@ export function PasswordCard() {
         <form onSubmit={submit} className="space-y-4" noValidate>
           <FormError message={errors.form} />
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {field(
-              "currentPassword",
-              t("password.current"),
-              current,
-              setCurrent,
-              "current-password",
-            )}
+            {!googleOnly &&
+              field(
+                "currentPassword",
+                t("password.current"),
+                current,
+                setCurrent,
+                "current-password",
+              )}
             {field(
               "newPassword",
               t("auth:fields.newPassword"),
@@ -307,7 +346,7 @@ export function PasswordCard() {
             )}
           </div>
           <div className="flex justify-end">
-            <Button type="submit" disabled={loading || !current || !next}>
+            <Button type="submit" disabled={loading || (!googleOnly && !current) || !next}>
               {t("password.submit")}
             </Button>
           </div>
@@ -334,7 +373,12 @@ export function SessionsCard() {
           variant="outline"
           disabled={loading}
           onClick={async () => {
-            await run().catch(() => undefined);
+            try {
+              await run();
+            } catch (err) {
+              toast.error(errorMessage(err, t));
+              return;
+            }
             trackEvent({ name: "logout_everywhere" });
             await logout();
           }}
@@ -346,7 +390,13 @@ export function SessionsCard() {
   );
 }
 
-export function DeleteAccountCard({ reviewCount }: { reviewCount: number }) {
+export function DeleteAccountCard({
+  reviewCount,
+  googleOnly,
+}: {
+  googleOnly: boolean;
+  reviewCount: number;
+}) {
   const { t } = useTranslation("profile");
   const id = useId();
   const { logout } = useAuth();
@@ -356,12 +406,12 @@ export function DeleteAccountCard({ reviewCount }: { reviewCount: number }) {
   const [remove, { loading }] = useMutation(DELETE_ACCOUNT);
 
   const confirm = async () => {
-    if (!password) {
+    if (!googleOnly && !password) {
       setError(t("auth:validation.passwordRequired"));
       return;
     }
     try {
-      await remove({ variables: { password } });
+      await remove({ variables: { password: googleOnly ? null : password } });
       setOpen(false);
       await logout();
     } catch (err) {
@@ -399,16 +449,20 @@ export function DeleteAccountCard({ reviewCount }: { reviewCount: number }) {
         onConfirm={() => void confirm()}
       >
         <div className="space-y-2">
-          <Label htmlFor={`${id}-pw`}>{t("delete.password")}</Label>
-          <Input
-            id={`${id}-pw`}
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            aria-invalid={!!error}
-            aria-describedby={error ? `${id}-error` : undefined}
-          />
+          {!googleOnly && (
+            <>
+              <Label htmlFor={`${id}-pw`}>{t("delete.password")}</Label>
+              <Input
+                id={`${id}-pw`}
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                aria-invalid={!!error}
+                aria-describedby={error ? `${id}-error` : undefined}
+              />
+            </>
+          )}
           <FieldError id={`${id}-error`} message={error} />
         </div>
       </ConfirmDialog>

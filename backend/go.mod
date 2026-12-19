@@ -1,11 +1,13 @@
 module github.com/steph-dm/MyUta/backend
 
-go 1.26
+go 1.26.0
 
 tool github.com/99designs/gqlgen
 
 require (
 	github.com/99designs/gqlgen v0.17.88
+	github.com/coreos/go-oidc/v3 v3.22.0
+	github.com/go-jose/go-jose/v4 v4.1.8
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/google/uuid v1.6.0
 	github.com/graph-gophers/dataloader/v7 v7.1.3
@@ -17,6 +19,7 @@ require (
 	github.com/uptrace/bun/driver/pgdriver v1.2.17
 	github.com/vektah/gqlparser/v2 v2.5.32
 	golang.org/x/crypto v0.48.0
+	golang.org/x/oauth2 v0.38.0
 	golang.org/x/text v0.39.0
 )
 

@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation } from "@apollo/client";
 import { useTranslation } from "react-i18next";
@@ -14,14 +14,26 @@ import AuthShell from "./AuthShell";
 export default function ResetPassword() {
   const { t } = useTranslation("auth");
   const id = useId();
-  const [params] = useSearchParams();
-  const token = params.get("token") ?? "";
+  const [params, setParams] = useSearchParams();
+  const [token] = useState(() => params.get("token") ?? "");
   const { passwordMinLength } = useServerInfo();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string>();
   const [done, setDone] = useState(false);
   const [reset, { loading }] = useMutation(RESET_PASSWORD);
+
+  // Strip the single-use reset token from the address bar / browser history immediately.
+  useEffect(() => {
+    if (!params.has("token")) return;
+    setParams(
+      (p) => {
+        p.delete("token");
+        return p;
+      },
+      { replace: true },
+    );
+  }, [params, setParams]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();

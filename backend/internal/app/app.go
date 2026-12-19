@@ -69,6 +69,7 @@ func New(cfg *config.Config, db *bun.DB, opts *Options) *App {
 	}
 
 	mux := http.NewServeMux()
+	services.Account.GoogleRoutes(mux, db, api, mw.Auth(sessions))
 	mux.Handle("/graphql", api(graph.NewHandler(services, cfg.IsDevelopment())))
 	mux.Handle("/export", api(httpapi.Export(services.Data)))
 	mux.HandleFunc("GET /livez", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
@@ -96,7 +97,7 @@ func New(cfg *config.Config, db *bun.DB, opts *Options) *App {
 
 	slog.Info("optional features",
 		"ocr", services.Media.OCREnabled(), "youtube_search", services.Media.YouTubeEnabled(),
-		"mail", services.Account.MailEnabled())
+		"mail", services.Account.MailEnabled(), "google", cfg.GoogleID != "")
 	return &App{Handler: h, Store: store, Services: services, Limiter: limiter}
 }
 

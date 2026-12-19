@@ -1,3 +1,4 @@
+import { GoogleLogin } from "@/components/auth/Google";
 import { useId, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation } from "@apollo/client";
@@ -105,12 +106,16 @@ export default function Register() {
       footer={
         <>
           {t("register.hasAccount")}{" "}
-          <Link to="/login" className="text-primary hover:underline font-medium">
+          <Link
+            to={`/login${params.get("next") ? `?next=${encodeURIComponent(next)}` : ""}`}
+            className="text-primary hover:underline font-medium"
+          >
             {t("register.login")}
           </Link>
         </>
       }
     >
+      <GoogleLogin next={next} />
       <form onSubmit={submit} className="space-y-4" noValidate>
         {errors.form && (
           <div role="alert" className="text-sm text-destructive bg-destructive/10 p-3 rounded-md">

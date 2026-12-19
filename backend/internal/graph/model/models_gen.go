@@ -112,8 +112,10 @@ type SongPage struct {
 
 // Either an existing song (songId) or a song described by artist and title.
 type SongRefInput struct {
-	SongID *string    `json:"songId,omitempty"`
-	Song   *SongInput `json:"song,omitempty"`
+	// Optional per-take UUID. Reuse only for an unchanged retry of logReview.
+	RequestID *string    `json:"requestId,omitempty"`
+	SongID    *string    `json:"songId,omitempty"`
+	Song      *SongInput `json:"song,omitempty"`
 }
 
 type ArtistSort string

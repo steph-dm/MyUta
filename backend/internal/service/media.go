@@ -10,6 +10,7 @@ import (
 	"github.com/steph-dm/MyUta/backend/internal/config"
 	"github.com/steph-dm/MyUta/backend/internal/ocr"
 	"github.com/steph-dm/MyUta/backend/internal/ratelimit"
+	"github.com/steph-dm/MyUta/backend/internal/validator"
 	"github.com/steph-dm/MyUta/backend/internal/youtube"
 )
 
@@ -27,10 +28,18 @@ func (s *MediaService) SearchYouTube(ctx context.Context, artist, song string) (
 	if s.d.YouTube == nil {
 		return nil, apperror.FeatureDisabled("youtubeSearch")
 	}
+	cleanArtist, err := validator.ArtistName(artist)
+	if err != nil {
+		return nil, err
+	}
+	cleanSong, err := validator.SongTitle(song)
+	if err != nil {
+		return nil, err
+	}
 	if err := s.d.Limiter.Take(ratelimit.YouTubeSearch, id.UserID); err != nil {
 		return nil, err
 	}
-	results, err := s.d.YouTube.Search(ctx, artist, song)
+	results, err := s.d.YouTube.Search(ctx, cleanArtist, cleanSong)
 	switch {
 	case errors.Is(err, youtube.ErrQuota):
 		return nil, apperror.Upstream(apperror.ReasonUpstreamLimited, "Video search is unavailable for now (quota reached)")

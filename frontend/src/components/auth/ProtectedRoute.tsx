@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { PageSkeleton } from "@/components/shared";
+import { PageSkeleton } from "@/components/shared/chrome";
 
 /** Sends signed-out visitors to /login and brings them back afterwards (?next=). */
 export default function ProtectedRoute({ children }: { children: ReactNode }) {
@@ -21,9 +21,10 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-/** Only same-site paths are accepted as a redirect target (no //host or \\host). */
+/** Only same-site paths are accepted as a redirect target (no //host, \\host or control chars). */
 export function safeNext(raw: string | null): string {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\"))
     return "/dashboard";
+  if (/[\p{Cc}\\]/u.test(raw)) return "/dashboard";
   return raw;
 }

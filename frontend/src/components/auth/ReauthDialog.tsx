@@ -1,3 +1,5 @@
+import { GoogleLogin } from "@/components/auth/Google";
+import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Dialog,
@@ -16,6 +18,7 @@ import LoginForm from "./LoginForm";
  */
 export default function ReauthDialog() {
   const { t } = useTranslation();
+  const { pathname } = useLocation();
   const { sessionExpired, signedIn, user, logout } = useAuth();
   return (
     <Dialog open={sessionExpired}>
@@ -33,6 +36,7 @@ export default function ReauthDialog() {
           <DialogTitle>{t("session.expiredTitle")}</DialogTitle>
           <DialogDescription>{t("session.expiredDesc")}</DialogDescription>
         </DialogHeader>
+        <GoogleLogin next={pathname} />
         <LoginForm defaultEmail={user?.email} onSuccess={(u) => void signedIn(u)} />
         <Button variant="ghost" onClick={() => void logout()}>
           {t("actions.logout")}

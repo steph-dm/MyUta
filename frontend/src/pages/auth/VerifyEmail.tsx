@@ -9,7 +9,7 @@ import AuthShell from "./AuthShell";
 
 export default function VerifyEmail() {
   const { t } = useTranslation("auth");
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const client = useApolloClient();
   const token = params.get("token") ?? "";
   const [state, setState] = useState<"working" | "done" | { error: string }>(() =>
@@ -21,13 +21,20 @@ export default function VerifyEmail() {
   useEffect(() => {
     if (started.current || !token) return; // tokens are single-use: never send twice (StrictMode)
     started.current = true;
+    setParams(
+      (p) => {
+        p.delete("token");
+        return p;
+      },
+      { replace: true },
+    );
     verify({ variables: { token } })
       .then(() => {
         setState("done");
         void client.refetchQueries({ include: [ME] });
       })
       .catch((e) => setState({ error: errorMessage(e, t) }));
-  }, [token, verify, client, t]);
+  }, [token, verify, client, setParams, t]);
 
   return (
     <AuthShell title={t("verify.title")}>

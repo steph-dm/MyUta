@@ -88,7 +88,7 @@ export const UPDATE_PROFILE = graphql(`
 `);
 
 export const CHANGE_EMAIL = graphql(`
-  mutation ChangeEmail($newEmail: String!, $password: String!) {
+  mutation ChangeEmail($newEmail: String!, $password: String) {
     changeEmail(newEmail: $newEmail, password: $password) {
       verificationSent
       user {
@@ -99,13 +99,13 @@ export const CHANGE_EMAIL = graphql(`
 `);
 
 export const CHANGE_PASSWORD = graphql(`
-  mutation ChangePassword($currentPassword: String!, $newPassword: String!) {
+  mutation ChangePassword($currentPassword: String, $newPassword: String!) {
     changePassword(currentPassword: $currentPassword, newPassword: $newPassword)
   }
 `);
 
 export const DELETE_ACCOUNT = graphql(`
-  mutation DeleteAccount($password: String!) {
+  mutation DeleteAccount($password: String) {
     deleteAccount(password: $password)
   }
 `);

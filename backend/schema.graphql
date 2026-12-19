@@ -314,6 +314,8 @@ input SongInput {
 
 """Either an existing song (songId) or a song described by artist and title."""
 input SongRefInput {
+  """Optional per-take UUID. Reuse only for an unchanged retry of logReview."""
+  requestId: ID
   songId: ID
   song: SongInput
 }
@@ -356,9 +358,10 @@ type Mutation {
   resendVerificationEmail: Boolean! @auth
 
   updateProfile(input: ProfileInput!): User! @auth
-  changeEmail(newEmail: String!, password: String!): ChangeEmailResult! @auth
-  changePassword(currentPassword: String!, newPassword: String!): Boolean! @auth
-  deleteAccount(password: String!): Boolean! @auth
+  """For Google-only accounts, omit the password after fresh, single-use Google verification."""
+  changeEmail(newEmail: String!, password: String): ChangeEmailResult! @auth
+  changePassword(currentPassword: String, newPassword: String!): Boolean! @auth
+  deleteAccount(password: String): Boolean! @auth
 
   """Records a take; creates the artist and song when needed. All or nothing."""
   logReview(song: SongRefInput!, review: ReviewInput!): Review! @auth
