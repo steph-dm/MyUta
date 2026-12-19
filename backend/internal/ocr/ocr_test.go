@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -77,5 +78,52 @@ func TestPromptAndTruncate(t *testing.T) {
 	}
 	if got := truncate("あいうえお", 2); got != "あい…" {
 		t.Errorf("truncate broke runes: %q", got)
+	}
+}
+
+func TestExtractBlocksRedirectsAndSanitizesOutput(t *testing.T) {
+	var leaked atomic.Bool
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("x-api-key") != "" {
+			leaked.Store(true)
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer target.Close()
+
+	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL, http.StatusTemporaryRedirect)
+	}))
+	defer redirector.Close()
+
+	c := NewClaude("secret-key", "m").(*Claude)
+	c.endpoint = redirector.URL
+	if _, err := c.Extract(context.Background(), pngHeader, "en"); err == nil {
+		t.Fatal("redirect succeeded")
+	}
+	if leaked.Load() {
+		t.Fatal("API key leaked across HTTP redirect")
+	}
+
+	// Leading ♪ alone becomes empty after stripping and must be rejected as unreadable.
+	var ae *apperror.AppError
+	if _, err := fake(t, 200, `{"stop_reason":"tool_use","content":[{"type":"tool_use","name":"record_karaoke_result","input":{
+	  "isResultScreen":true,"songTitle":"♪","artistName":"YOASOBI","genres":[],"issues":[]}}]}`).Extract(context.Background(), pngHeader, "en"); !errors.As(err, &ae) || ae.Reason != apperror.ReasonOCRUnreadable {
+		t.Fatalf("symbol-only title accepted: %v", err)
+	}
+
+	// Oversized prompt-injected text fields are bounded to validator limits.
+	longTitle := strings.Repeat("a", 500)
+	longNotes := strings.Repeat("n", 2000)
+	r, err := fake(t, 200, `{"stop_reason":"tool_use","content":[{"type":"tool_use","name":"record_karaoke_result","input":{
+	  "isResultScreen":true,"songTitle":"`+longTitle+`","artistName":"YOASOBI","notes":"`+longNotes+`","genres":[],"issues":[]}}]}`).Extract(context.Background(), pngHeader, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len([]rune(r.SongTitle)) > 200 {
+		t.Errorf("songTitle not bounded: len=%d", len([]rune(r.SongTitle)))
+	}
+	if r.Notes == nil || len([]rune(*r.Notes)) > 1000 {
+		t.Errorf("notes not bounded: %v", r.Notes)
 	}
 }

@@ -103,6 +103,28 @@ func TestYouTubeURL(t *testing.T) {
 	if _, err := YouTubeURL(&bad); reason(err) != apperror.ReasonInvalidYouTubeURL {
 		t.Error("javascript: URL accepted")
 	}
+	userinfo := "https://user:pass@www.youtube.com/watch?v=abc12345678"
+	if _, err := YouTubeURL(&userinfo); reason(err) != apperror.ReasonInvalidYouTubeURL {
+		t.Error("YouTube URL with userinfo accepted")
+	}
+	huge := "https://www.youtube.com/watch?v=abc12345678&pad=" + strings.Repeat("a", 1000)
+	if _, err := YouTubeURL(&huge); reason(err) != apperror.ReasonInvalidYouTubeURL {
+		t.Error("oversized YouTube URL accepted")
+	}
+}
+
+func TestNulByteHandling(t *testing.T) {
+	if got, err := Name("Ta\x00ro"); err != nil || strings.ContainsRune(got, 0) {
+		t.Fatalf("Name kept NUL or failed: %q %v", got, err)
+	}
+	notes := "good\x00take"
+	if got, err := Notes(&notes); err != nil || got == nil || strings.ContainsRune(*got, 0) {
+		t.Fatalf("Notes kept NUL or failed: %v %v", got, err)
+	}
+	grade := "S\x00+"
+	if got, err := Details(&domain.ScoreDetails{Grade: &grade}); err != nil || got == nil || got.Grade == nil || strings.ContainsRune(*got.Grade, 0) {
+		t.Fatalf("Details.Grade kept NUL or failed: %+v %v", got, err)
+	}
 }
 
 func TestScoreAndDate(t *testing.T) {

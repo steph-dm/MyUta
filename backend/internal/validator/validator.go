@@ -18,18 +18,19 @@ import (
 )
 
 const (
-	PasswordMinChars = 12
-	PasswordMaxBytes = 72 // bcrypt ignores everything after 72 bytes
-	NameMaxChars     = 30
-	TitleMaxChars    = 200
-	ArtistMaxChars   = 200
-	NotesMaxChars    = 1000
-	VariantMaxChars  = 100
-	GradeMaxChars    = 5
-	MaxPageSize      = 100
-	MaxBatchIDs      = 100
-	KeyChangeMax     = 12
-	MaxTotalPoints   = 100_000_000
+	PasswordMinChars   = 12
+	PasswordMaxBytes   = 72 // bcrypt ignores everything after 72 bytes
+	NameMaxChars       = 30
+	TitleMaxChars      = 200
+	ArtistMaxChars     = 200
+	NotesMaxChars      = 1000
+	VariantMaxChars    = 100
+	GradeMaxChars      = 5
+	YouTubeURLMaxChars = 500
+	MaxPageSize        = 100
+	MaxBatchIDs        = 100
+	KeyChangeMax       = 12
+	MaxTotalPoints     = 100_000_000
 )
 
 // earliestDate is only a sanity bound against typos such as year 0202.
@@ -105,7 +106,7 @@ func optionalText(s *string, maxChars int, reason apperror.Reason, field, msg st
 	if s == nil {
 		return nil, nil
 	}
-	t := strings.TrimSpace(*s)
+	t := strings.TrimSpace(strings.ReplaceAll(*s, "\x00", ""))
 	if t == "" {
 		return nil, nil
 	}
@@ -194,26 +195,30 @@ func Details(d *domain.ScoreDetails) (*domain.ScoreDetails, error) {
 	if d.IsEmpty() {
 		return nil, nil
 	}
-	for name, v := range d.Percentages() {
+	out := *d
+	for name, v := range out.Percentages() {
 		if v != nil && (math.IsNaN(*v) || *v < 0 || *v > 100) {
 			return nil, apperror.BadInput(apperror.ReasonDetailsRange, "details."+name, "Breakdown values must be between 0 and 100")
 		}
 	}
-	if d.TotalPoints != nil && (*d.TotalPoints < 0 || *d.TotalPoints > MaxTotalPoints) {
+	if out.TotalPoints != nil && (*out.TotalPoints < 0 || *out.TotalPoints > MaxTotalPoints) {
 		return nil, apperror.BadInput(apperror.ReasonDetailsRange, "details.totalPoints", "Total points out of range")
 	}
-	if d.Grade != nil {
-		g := strings.TrimSpace(*d.Grade)
+	if out.Grade != nil {
+		g := strings.TrimSpace(strings.ReplaceAll(*out.Grade, "\x00", ""))
 		if utf8.RuneCountInString(g) > GradeMaxChars {
 			return nil, apperror.BadInput(apperror.ReasonDetailsRange, "details.grade", "Grade is too long")
 		}
 		if g == "" {
-			d.Grade = nil
+			out.Grade = nil
 		} else {
-			d.Grade = &g
+			out.Grade = &g
 		}
 	}
-	return d, nil
+	if out.IsEmpty() {
+		return nil, nil
+	}
+	return &out, nil
 }
 
 // youtubeHosts are the hosts accepted for song links. The frontend uses the
@@ -240,8 +245,12 @@ func YouTubeURL(raw *string) (*string, error) {
 
 // VideoID extracts the video id from a YouTube link, or "".
 func VideoID(link string) string {
-	u, err := url.Parse(strings.TrimSpace(link))
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || !youtubeHosts[strings.ToLower(u.Hostname())] {
+	s := strings.TrimSpace(link)
+	if len(s) == 0 || utf8.RuneCountInString(s) > YouTubeURLMaxChars {
+		return ""
+	}
+	u, err := url.Parse(s)
+	if err != nil || u.User != nil || (u.Scheme != "https" && u.Scheme != "http") || !youtubeHosts[strings.ToLower(u.Hostname())] {
 		return ""
 	}
 	var id string

@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/hashicorp/golang-lru/v2/expirable"
 
@@ -51,7 +53,11 @@ func NewClient(apiKey string) Searcher {
 	}
 	return &Client{
 		apiKey: apiKey,
-		http:   &http.Client{Timeout: 10 * time.Second},
+		// Do not follow redirects: Go preserves custom headers like X-Goog-Api-Key across redirects.
+		http: &http.Client{
+			Timeout:       10 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
 		// search.list costs 100 quota units; identical searches are answered from memory.
 		cache: expirable.NewLRU[string, []*Result](1000, nil, 24*time.Hour),
 		base:  apiBase,
@@ -60,6 +66,12 @@ func NewClient(apiKey string) Searcher {
 
 func (c *Client) Search(ctx context.Context, artist, song string) ([]*Result, error) {
 	query := strings.TrimSpace(domain.CleanText(artist) + " " + domain.CleanText(song))
+	if query == "" {
+		return []*Result{}, nil
+	}
+	if utf8.RuneCountInString(query) > 200 {
+		query = string([]rune(query)[:200])
+	}
 	cacheKey := domain.NormalizeKey(query)
 	if cached, ok := c.cache.Get(cacheKey); ok {
 		return cached, nil
@@ -156,7 +168,7 @@ func (c *Client) get(ctx context.Context, path string, params url.Values, out an
 	case resp.StatusCode != http.StatusOK:
 		return fmt.Errorf("youtube %s: status %d", path, resp.StatusCode)
 	}
-	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(out); err != nil {
 		return fmt.Errorf("youtube %s: decode: %w", path, err)
 	}
 	return nil

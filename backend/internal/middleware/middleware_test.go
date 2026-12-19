@@ -93,3 +93,16 @@ func TestStatusWriterUnwrap(t *testing.T) {
 		t.Error("flush through the logger's writer failed")
 	}
 }
+
+func TestRecoveryDoesNotOverwriteCommittedResponse(t *testing.T) {
+	h := Recovery(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("partial"))
+		panic("boom after write")
+	}))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/export", nil))
+	if rec.Code != http.StatusOK || rec.Body.String() != "partial" {
+		t.Fatalf("committed response corrupted: status=%d body=%q", rec.Code, rec.Body.String())
+	}
+}

@@ -5,6 +5,7 @@
 package ratelimit
 
 import (
+	"container/list"
 	"sync"
 	"time"
 
@@ -32,39 +33,69 @@ var (
 	OCR                = Rule{"ocr", 20, time.Hour}                 // screenshot reads per user
 	YouTubeSearch      = Rule{"youtube", 30, time.Hour}             // searches per user
 	Import             = Rule{"import", 10, time.Hour}              // imports per user
+	Export             = Rule{"export", 20, time.Hour}              // exports per user
+	GoogleAction       = Rule{"google", 24, 10 * time.Minute}       // OAuth flow starts/actions per IP
+	GoogleCallback     = Rule{"google-cb", 60, 10 * time.Minute}    // OAuth callback attempts per IP
 	TokenRedeem        = Rule{"token-redeem", 20, 15 * time.Minute} // reset/verify token attempts per address
 )
 
+// defaultMaxPerRule bounds memory per rule so flooding one rule (e.g. random
+// e-mails on LoginAccount) cannot evict entries from another rule (e.g. LoginIP)
+// and eviction always stays O(1).
+const defaultMaxPerRule = 10_000
+
 type entry struct {
+	key     string
 	count   int
 	resetAt time.Time
 }
 
+type ruleBucket struct {
+	entries map[string]*list.Element
+	order   *list.List
+}
+
 type Limiter struct {
-	mu      sync.Mutex
-	entries map[string]*entry
-	now     func() time.Time
-	done    chan struct{}
+	mu         sync.Mutex
+	buckets    map[string]*ruleBucket
+	now        func() time.Time
+	done       chan struct{}
+	maxPerRule int
 }
 
 func New() *Limiter {
-	l := &Limiter{entries: map[string]*entry{}, now: time.Now, done: make(chan struct{})}
+	l := newWithClock(time.Now, defaultMaxPerRule)
 	go l.cleanup(5 * time.Minute)
 	return l
 }
 
-func (l *Limiter) Close() { close(l.done) }
+func newWithClock(now func() time.Time, maxPerRule int) *Limiter {
+	return &Limiter{
+		buckets:    map[string]*ruleBucket{},
+		now:        now,
+		done:       make(chan struct{}),
+		maxPerRule: maxPerRule,
+	}
+}
 
-func key(r Rule, k string) string { return r.Name + ":" + k }
+func (l *Limiter) Close() { close(l.done) }
 
 // Check fails if the limit is already reached, without counting this call.
 // Use it with Fail for limits that only count failures.
 func (l *Limiter) Check(r Rule, k string) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	e := l.entries[key(r, k)]
+	b := l.buckets[r.Name]
+	if b == nil {
+		return nil
+	}
+	elem := b.entries[k]
+	if elem == nil {
+		return nil
+	}
+	e := elem.Value.(*entry)
 	now := l.now()
-	if e != nil && now.Before(e.resetAt) && e.count >= r.Limit {
+	if now.Before(e.resetAt) && e.count >= r.Limit {
 		return apperror.RateLimited(e.resetAt.Sub(now))
 	}
 	return nil
@@ -93,17 +124,47 @@ func (l *Limiter) Take(r Rule, k string) error {
 func (l *Limiter) Reset(r Rule, k string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	delete(l.entries, key(r, k))
+	b := l.buckets[r.Name]
+	if b == nil {
+		return
+	}
+	if elem, ok := b.entries[k]; ok {
+		b.order.Remove(elem)
+		delete(b.entries, k)
+	}
 }
 
 func (l *Limiter) hitLocked(r Rule, k string) *entry {
 	now := l.now()
-	e := l.entries[key(r, k)]
-	if e == nil || !now.Before(e.resetAt) {
-		e = &entry{resetAt: now.Add(r.Window)}
-		l.entries[key(r, k)] = e
+	b := l.buckets[r.Name]
+	if b == nil {
+		b = &ruleBucket{entries: map[string]*list.Element{}, order: list.New()}
+		l.buckets[r.Name] = b
 	}
-	e.count++
+	if elem, ok := b.entries[k]; ok {
+		e := elem.Value.(*entry)
+		if !now.Before(e.resetAt) {
+			e.count = 0
+			e.resetAt = now.Add(r.Window)
+		}
+		e.count++
+		b.order.MoveToFront(elem)
+		return e
+	}
+	capLimit := l.maxPerRule
+	if capLimit <= 0 {
+		capLimit = defaultMaxPerRule
+	}
+	for len(b.entries) >= capLimit {
+		oldest := b.order.Back()
+		if oldest == nil {
+			break
+		}
+		b.order.Remove(oldest)
+		delete(b.entries, oldest.Value.(*entry).key)
+	}
+	e := &entry{key: k, count: 1, resetAt: now.Add(r.Window)}
+	b.entries[k] = b.order.PushFront(e)
 	return e
 }
 
@@ -117,9 +178,18 @@ func (l *Limiter) cleanup(every time.Duration) {
 		case <-t.C:
 			now := l.now()
 			l.mu.Lock()
-			for k, e := range l.entries {
-				if !now.Before(e.resetAt) {
-					delete(l.entries, k)
+			for name, b := range l.buckets {
+				for elem := b.order.Back(); elem != nil; {
+					prev := elem.Prev()
+					e := elem.Value.(*entry)
+					if !now.Before(e.resetAt) {
+						b.order.Remove(elem)
+						delete(b.entries, e.key)
+					}
+					elem = prev
+				}
+				if len(b.entries) == 0 {
+					delete(l.buckets, name)
 				}
 			}
 			l.mu.Unlock()

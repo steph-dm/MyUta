@@ -174,6 +174,7 @@ func Logger(next http.Handler) http.Handler {
 
 func Recovery(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sw := &statusWriter{ResponseWriter: w}
 		defer func() {
 			if rec := recover(); rec != nil {
 				if err, ok := rec.(error); ok && errors.Is(err, http.ErrAbortHandler) {
@@ -181,10 +182,12 @@ func Recovery(next http.Handler) http.Handler {
 				}
 				LoggerFromContext(r.Context()).Error("panic recovered",
 					"panic", fmt.Sprint(rec), "method", r.Method, "path", r.URL.Path, "stack", string(debug.Stack()))
-				WriteError(w, http.StatusInternalServerError, &apperror.AppError{Code: apperror.CodeInternal, Message: "Internal server error"})
+				if sw.status == 0 {
+					WriteError(sw, http.StatusInternalServerError, &apperror.AppError{Code: apperror.CodeInternal, Message: "Internal server error"})
+				}
 			}
 		}()
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(sw, r)
 	})
 }
 

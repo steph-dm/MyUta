@@ -25,9 +25,11 @@ import (
 )
 
 const (
-	maxComplexity = 2000
-	maxDepth      = 10
-	maxRootFields = 15
+	maxComplexity         = 2000
+	maxDepth              = 10
+	maxRootFields         = 15
+	maxMutationFields     = 1
+	maxExpandedSelections = 1000
 )
 
 // NewHandler builds the GraphQL HTTP handler: POST (JSON) and multipart
@@ -54,8 +56,10 @@ func NewHandler(services *service.Services, introspection bool) http.Handler {
 	if introspection {
 		srv.Use(extension.Introspection{})
 	}
-	srv.Use(extension.FixedComplexityLimit(maxComplexity))
+	// Run Limits before FixedComplexityLimit so fragment-expansion bombs are
+	// rejected in O(AST) before gqlgen walks expanded selections.
 	srv.Use(Limits{})
+	srv.Use(extension.FixedComplexityLimit(maxComplexity))
 	srv.AroundOperations(func(ctx context.Context, next graphql.OperationHandler) graphql.ResponseHandler {
 		if oc := graphql.GetOperationContext(ctx); oc != nil {
 			name := oc.OperationName
@@ -157,13 +161,112 @@ func (Limits) MutateOperationContext(_ context.Context, oc *graphql.OperationCon
 	if oc == nil || oc.Operation == nil {
 		return nil
 	}
-	if n := len(oc.Operation.SelectionSet); n > maxRootFields {
-		return limitError(apperror.ReasonTooManyFields, fmt.Sprintf("operation selects %d root fields; the maximum is %d", n, maxRootFields))
+	ec := &expansionCounter{memo: map[string]int{}, active: map[string]bool{}}
+	if n := ec.count(oc.Operation.SelectionSet); n > maxExpandedSelections {
+		return limitError(apperror.ReasonTooManyFields, fmt.Sprintf("operation expands to too many selections; the maximum is %d", maxExpandedSelections))
 	}
-	if d := queryDepth(oc.Operation.SelectionSet, 0); d > maxDepth {
+	limit := maxRootFields
+	if oc.Operation.Operation == ast.Mutation {
+		limit = maxMutationFields
+	}
+	fc := &fieldCounter{memo: map[string]int{}, active: map[string]bool{}}
+	if n := fc.count(oc.Operation.SelectionSet, limit); n > limit {
+		return limitError(apperror.ReasonTooManyFields, fmt.Sprintf("operation selects %d root fields; the maximum is %d", n, limit))
+	}
+	dc := &depthCounter{memo: map[string]int{}, active: map[string]bool{}}
+	if d := dc.depth(oc.Operation.SelectionSet); d > maxDepth {
 		return limitError(apperror.ReasonQueryTooDeep, fmt.Sprintf("query depth %d exceeds the maximum of %d", d, maxDepth))
 	}
 	return nil
+}
+
+// expansionCounter bounds the total expanded AST selections (including nested
+// fields, __typename and fragment spreads) in linear time with memoization so
+// diamond fragment bombs cannot reach gqlgen's complexity or field collectors.
+type expansionCounter struct {
+	memo   map[string]int
+	active map[string]bool
+}
+
+func (ec *expansionCounter) count(set ast.SelectionSet) int {
+	total := 0
+	for _, sel := range set {
+		switch s := sel.(type) {
+		case *ast.Field:
+			total += 1 + ec.count(s.SelectionSet)
+		case *ast.InlineFragment:
+			total += 1 + ec.count(s.SelectionSet)
+		case *ast.FragmentSpread:
+			total++
+			if s.Definition != nil {
+				total += ec.fragment(s.Definition)
+			}
+		}
+		if total > maxExpandedSelections {
+			return maxExpandedSelections + 1
+		}
+	}
+	return total
+}
+
+func (ec *expansionCounter) fragment(def *ast.FragmentDefinition) int {
+	if n, ok := ec.memo[def.Name]; ok {
+		return n
+	}
+	if ec.active[def.Name] {
+		return maxExpandedSelections + 1
+	}
+	ec.active[def.Name] = true
+	n := ec.count(def.SelectionSet)
+	delete(ec.active, def.Name)
+	ec.memo[def.Name] = n
+	return n
+}
+
+// fieldCounter counts effective root fields with fragment memoization so an
+// acyclic diamond fragment DAG is evaluated in linear time rather than 2^N.
+type fieldCounter struct {
+	memo   map[string]int
+	active map[string]bool
+}
+
+func (fc *fieldCounter) count(set ast.SelectionSet, limit int) int {
+	total := 0
+	for _, sel := range set {
+		switch s := sel.(type) {
+		case *ast.Field:
+			// Unaliased __typename is injected by GraphQL clients (Apollo); aliased
+			// __typename counts as a root field so alias floods cannot bypass limits.
+			if s.Name == "__typename" && s.Alias == "__typename" {
+				continue
+			}
+			total++
+		case *ast.InlineFragment:
+			total += fc.count(s.SelectionSet, limit)
+		case *ast.FragmentSpread:
+			if s.Definition != nil {
+				total += fc.fragment(s.Definition, limit)
+			}
+		}
+		if total > limit {
+			return limit + 1
+		}
+	}
+	return total
+}
+
+func (fc *fieldCounter) fragment(def *ast.FragmentDefinition, limit int) int {
+	if n, ok := fc.memo[def.Name]; ok {
+		return n
+	}
+	if fc.active[def.Name] {
+		return limit + 1
+	}
+	fc.active[def.Name] = true
+	n := fc.count(def.SelectionSet, limit)
+	delete(fc.active, def.Name)
+	fc.memo[def.Name] = n
+	return n
 }
 
 func limitError(reason apperror.Reason, msg string) *gqlerror.Error {
@@ -172,27 +275,48 @@ func limitError(reason apperror.Reason, msg string) *gqlerror.Error {
 	return e
 }
 
-func queryDepth(set ast.SelectionSet, seen int) int {
-	if seen > 50 { // fragment cycles are rejected by validation; this is a safety net
-		return seen
-	}
+// depthCounter computes maximum selection depth with fragment memoization so
+// acyclic diamond fragment DAGs run in linear time.
+type depthCounter struct {
+	memo   map[string]int
+	active map[string]bool
+}
+
+func (dc *depthCounter) depth(set ast.SelectionSet) int {
 	maxD := 0
 	for _, sel := range set {
 		d := 0
 		switch s := sel.(type) {
 		case *ast.Field:
-			if s.Name == "__typename" {
+			if s.Name == "__typename" && s.Alias == "__typename" {
 				continue
 			}
-			d = 1 + queryDepth(s.SelectionSet, seen+1)
+			d = 1 + dc.depth(s.SelectionSet)
 		case *ast.InlineFragment:
-			d = queryDepth(s.SelectionSet, seen+1)
+			d = dc.depth(s.SelectionSet)
 		case *ast.FragmentSpread:
 			if s.Definition != nil {
-				d = queryDepth(s.Definition.SelectionSet, seen+1)
+				d = dc.fragment(s.Definition)
 			}
 		}
 		maxD = max(maxD, d)
+		if maxD > maxDepth {
+			return maxDepth + 1
+		}
 	}
 	return maxD
+}
+
+func (dc *depthCounter) fragment(def *ast.FragmentDefinition) int {
+	if d, ok := dc.memo[def.Name]; ok {
+		return d
+	}
+	if dc.active[def.Name] {
+		return maxDepth + 1
+	}
+	dc.active[def.Name] = true
+	d := dc.depth(def.SelectionSet)
+	delete(dc.active, def.Name)
+	dc.memo[def.Name] = d
+	return d
 }

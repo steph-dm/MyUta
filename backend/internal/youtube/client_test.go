@@ -68,3 +68,33 @@ func TestFormatDuration(t *testing.T) {
 		}
 	}
 }
+
+func TestClientBlocksRedirectsAndEmptyQuery(t *testing.T) {
+	var leaked atomic.Bool
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Goog-Api-Key") != "" {
+			leaked.Store(true)
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer target.Close()
+
+	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL, http.StatusFound)
+	}))
+	defer redirector.Close()
+
+	c := NewClient("secret-yt-key").(*Client)
+	c.base = redirector.URL
+	if _, err := c.Search(context.Background(), "YOASOBI", "Idol"); err == nil {
+		t.Fatal("redirect succeeded")
+	}
+	if leaked.Load() {
+		t.Fatal("YouTube API key leaked across HTTP redirect")
+	}
+
+	res, err := c.Search(context.Background(), "   ", "   ")
+	if err != nil || len(res) != 0 {
+		t.Fatalf("empty query should return empty without calling upstream: res=%v err=%v", res, err)
+	}
+}

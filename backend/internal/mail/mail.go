@@ -61,10 +61,13 @@ func (s *SMTPSender) Send(ctx context.Context, m Message) error {
 	dialer := &net.Dialer{Deadline: deadline}
 	tlsCfg := &tls.Config{ServerName: s.cfg.Host, MinVersion: tls.VersionTLS12}
 
+	if strings.ContainsAny(s.cfg.From, "\r\n") || strings.ContainsAny(m.To, "\r\n") || strings.ContainsAny(m.Subject, "\r\n") {
+		return fmt.Errorf("smtp header contains control newline")
+	}
 	var conn net.Conn
 	var err error
 	if s.cfg.Port == 465 {
-		conn, err = tls.DialWithDialer(dialer, "tcp", addr, tlsCfg)
+		conn, err = (&tls.Dialer{NetDialer: dialer, Config: tlsCfg}).DialContext(ctx, "tcp", addr)
 	} else {
 		conn, err = dialer.DialContext(ctx, "tcp", addr)
 	}
@@ -111,7 +114,7 @@ func (s *SMTPSender) Send(ctx context.Context, m Message) error {
 		"Content-Type: text/plain; charset=utf-8",
 		"Content-Transfer-Encoding: 8bit",
 		"",
-		strings.ReplaceAll(m.Text, "\n", "\r\n"),
+		strings.ReplaceAll(strings.ReplaceAll(m.Text, "\r\n", "\n"), "\n", "\r\n"),
 	}, "\r\n")
 	if _, err := w.Write([]byte(body)); err != nil {
 		return fmt.Errorf("smtp write: %w", err)
