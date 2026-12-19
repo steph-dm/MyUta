@@ -93,7 +93,8 @@
     "takePhoto": "Take photo",
     "reading": "Reading…",
     "ocrDone": "Result read. Please check the values.",
-    "ocrMachineUnknown": "The machine could not be recognised; please choose it."
+    "ocrMachineUnknown": "The machine could not be recognised; please choose it.",
+    "repeat": "Save & sing again"
   },
   "edit": {
     "title": "Edit take",
@@ -121,10 +122,10 @@
   "photo": {
     "label": "Result photo",
     "preview": "Preview of {{name}}",
-    "read": "Read result",
-    "reread": "Read again",
+    "read": "Send to Anthropic to read",
+    "reread": "Resend to Anthropic",
     "remove": "Remove photo",
-    "shared": "Photo received from Share. Tap “Read result” to fill in the form.",
+    "shared": "Check the shared photo before sending it.",
     "tooLarge": "This photo is larger than {{maxMb}} MB and cannot be read.",
     "notImage": "This file is not an image.",
     "ocrDisabled": "Reading results from photos is not enabled on this server. Use the photo to type in the result.",

@@ -9,7 +9,8 @@
   },
   "recent": {
     "title": "最近のアクティビティ",
-    "description": "直近5件の採点"
+    "description": "直近5件の採点",
+    "none": "まだ採点記録はありません。"
   },
   "favorites": {
     "title": "お気に入り",
@@ -58,11 +59,12 @@
   "data": {
     "title": "データ",
     "export": "エクスポート",
-    "exportDesc": "すべての採点・お気に入り・目標をダウンロードします。",
+    "exportDesc": "JSON にはライブラリ・採点・お気に入り・目標、CSV には採点のみが含まれます。ログイン情報は移行されません。",
     "import": "インポート",
     "importDesc": "マイウタのエクスポート（JSON・CSV）から採点を追加します。既にある採点はスキップされます。",
     "importing": "インポート中…",
     "resultTitle": "インポート完了",
+    "resultDesc": "インポート・重複・スキップされた件数のまとめです。",
     "resultImported": "{{count}}件の採点をインポートしました",
     "resultDuplicate": "{{count}}件は既に存在していました",
     "resultSkipped": "{{count}}件はエラーのためスキップしました",

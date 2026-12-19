@@ -65,13 +65,13 @@ export default function FavoritesCard() {
                   <div className="min-w-0">
                     <Link
                       to={`/songs/${s.id}`}
-                      className="text-sm font-medium hover:underline block truncate"
+                      className="text-sm font-medium hover:underline block truncate min-h-6 leading-6"
                     >
                       {s.title}
                     </Link>
                     <Link
                       to={`/artists/${s.artist.id}`}
-                      className="text-xs text-muted-foreground hover:underline block truncate"
+                      className="text-xs text-muted-foreground hover:underline block truncate min-h-6 leading-6"
                     >
                       {s.artist.name}
                     </Link>

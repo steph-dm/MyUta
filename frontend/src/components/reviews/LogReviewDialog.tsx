@@ -3,7 +3,7 @@ import { useApolloClient, useMutation } from "@apollo/client";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Camera, Loader2, Upload } from "lucide-react";
-import { EXTRACT_REVIEW, LOG_REVIEW } from "@/graphql/reviews";
+import { EXTRACT_REVIEW, LOG_REVIEW, REVIEW_LISTS } from "@/graphql/reviews";
 import { ARTIST_OPTIONS, ARTIST_SONG_OPTIONS } from "@/graphql/library";
 import type { MachineType } from "@/gql/graphql";
 import { Button } from "@/components/ui/button";
@@ -22,12 +22,21 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useServerInfo } from "@/hooks/useServerInfo";
 import { trackEvent } from "@/lib/analytics";
 import { errorMessage, fieldErrors } from "@/lib/errors";
+import { heicToJpeg, isHeicFile } from "@/lib/heic";
+import { MACHINE_TYPES } from "@/lib/machines";
 import { normalizeKey } from "@/lib/text";
 import { uploadMutation } from "@/lib/upload";
 import { isValidYouTubeUrl } from "@/lib/youtube";
-import { MACHINE_TYPES } from "@/lib/machines";
 import AttachedImage, { type AttachmentStatus } from "./AttachedImage";
-import { heicToJpeg, isHeicFile } from "@/lib/heic";
+import ReviewFields from "./ReviewFields";
+import { ArtistCombobox, SongCombobox, type ArtistChoice, type SongChoice } from "./pickers";
+import {
+  emptyReview,
+  toReviewInput,
+  validateReview,
+  type ReviewErrors,
+  type ReviewFormValues,
+} from "./form";
 
 interface Attachment {
   file: File;
@@ -47,26 +56,6 @@ async function prepareImage(file: File): Promise<File | null> {
     return null;
   }
 }
-import ReviewFields from "./ReviewFields";
-import { ArtistCombobox, SongCombobox, type ArtistChoice, type SongChoice } from "./pickers";
-import {
-  emptyReview,
-  toReviewInput,
-  validateReview,
-  type ReviewErrors,
-  type ReviewFormValues,
-} from "./form";
-
-/** Lists refreshed after a take is saved (server-paginated, so refetching is required). */
-export const REVIEW_LISTS = [
-  "Reviews",
-  "Dashboard",
-  "Song",
-  "Songs",
-  "Artist",
-  "Artists",
-  "Favorites",
-];
 
 interface Props {
   open: boolean;
@@ -101,6 +90,10 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
 
   const [artist, setArtist] = useState<ArtistChoice | null>(preset?.artist ?? null);
   const [song, setSong] = useState<SongChoice | null>(preset?.song ?? null);
+  const selectionRef = useRef({ artist, song });
+  useEffect(() => {
+    selectionRef.current = { artist, song };
+  }, [artist, song]);
   const [extras, setExtras] = useState<SongExtras>(emptyExtras);
   const [review, setReview] = useState<ReviewFormValues>(() => emptyReview(defaultMachine));
   const [errors, setErrors] = useState<ReviewErrors>({});
@@ -110,12 +103,16 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
     initialImage ? { file: initialImage, status: "converting", fromShare: true } : null,
   );
   const reading = attachment?.status === "reading" || attachment?.status === "converting";
+  // Generation counter discards stale async HEIC/OCR results if the photo is replaced or removed.
+  const photoGen = useRef(0);
   // A shared photo is checked (and converted from HEIC) once when the dialog opens.
   const preparedShare = useRef(false);
   useEffect(() => {
     if (!initialImage || preparedShare.current) return;
     preparedShare.current = true;
+    const gen = ++photoGen.current;
     void prepareImage(initialImage).then((file) => {
+      if (photoGen.current !== gen) return;
       setAttachment(
         file
           ? { file, status: "attached", fromShare: true }
@@ -139,7 +136,7 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
     setErrors((e) => ({ ...e, artist: undefined, song: undefined }));
   };
 
-  /** A photo chosen with the buttons is attached (HEIC converted) and read right away. */
+  /** Keep the converted preview local until the singer explicitly requests extraction. */
   const pickImage = async (e: ChangeEvent<HTMLInputElement>) => {
     const picked = e.target.files?.[0];
     e.target.value = "";
@@ -149,26 +146,31 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
       toast.error(t("photo.notImage"));
       return;
     }
+    const gen = ++photoGen.current;
     setAttachment({ file: picked, status: "converting" });
     const file = await prepareImage(picked);
+    if (photoGen.current !== gen) return;
     if (!file) {
       setAttachment({ file: picked, status: "failed", convertFailed: true });
       return;
     }
     setAttachment({ file, status: "attached" });
-    if (file.size <= maxUploadBytes) void readImage(file);
+    // Selecting or sharing a file is only a local preview.
   };
 
   const readImage = async (file: File) => {
+    const gen = ++photoGen.current;
     setAttachment((a) => ({ ...a, file, status: "reading" }));
     try {
       const { extractReviewFromImage: r } = await uploadMutation(EXTRACT_REVIEW, {}, "image", file);
+      if (photoGen.current !== gen) return;
       trackEvent({ name: "extract_review_from_image" });
       // Match the artist and song against the library (case, width and kana-insensitive).
       const names = [r.artistName, r.artistNameAlt].filter(Boolean) as string[];
       let matchedArtist: ArtistChoice | null = null;
       for (const name of names) {
         const { data } = await client.query({ query: ARTIST_OPTIONS, variables: { search: name } });
+        if (photoGen.current !== gen) return;
         const hit = data.artists.items.find((a) => normalizeKey(a.name) === normalizeKey(name));
         if (hit) {
           matchedArtist = { id: hit.id, name: hit.name };
@@ -181,6 +183,7 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
           query: ARTIST_SONG_OPTIONS,
           variables: { id: matchedArtist.id },
         });
+        if (photoGen.current !== gen) return;
         const titles = [r.songTitle, r.songTitleAlt]
           .filter(Boolean)
           .map((s) => normalizeKey(s as string));
@@ -193,16 +196,18 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
             youtubeUrl: hit.youtubeUrl,
           };
       }
-      setArtist(matchedArtist ?? { name: r.artistName });
-      setSong(matchedSong ?? { title: r.songTitle });
-      setExtras((x) => ({ ...x, genres: r.genres.length ? r.genres : x.genres }));
+      if (!selectionRef.current.artist && !selectionRef.current.song) {
+        setArtist(matchedArtist ?? { name: r.artistName });
+        setSong(matchedSong ?? { title: r.songTitle });
+        setExtras((x) => ({ ...x, genres: r.genres.length ? r.genres : x.genres }));
+      }
       setReview((v) => ({
         ...v,
         score: r.score != null ? r.score.toFixed(3) : v.score,
         date: r.date ?? v.date,
         machineType: r.machineType ?? v.machineType,
         issues: r.issues.length ? r.issues : v.issues,
-        notes: r.notes ?? v.notes,
+        notes: v.notes || r.notes || "",
         details: r.details
           ? Object.fromEntries(
               Object.entries(r.details)
@@ -215,13 +220,17 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
       setAttachment((a) => ({ ...a, file, status: "read" }));
       toast.success(r.machineType ? t("log.ocrDone") : t("log.ocrMachineUnknown"));
     } catch (err) {
+      if (photoGen.current !== gen) return;
       setAttachment((a) => ({ ...a, file, status: "failed" }));
       toast.error(errorMessage(err, t));
     }
   };
 
+  const saving = useRef(false);
+  const attempt = useRef<{ payload: string; id: string } | null>(null);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (saving.current || reading) return;
     const next: ReviewErrors = validateReview(review, t);
     if (!artist) next.artist = t("validation.artist");
     if (!song) next.song = t("validation.song");
@@ -231,35 +240,64 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
     setErrors(next);
     if (Object.keys(next).length) return;
     try {
-      await logReview({
-        variables: {
-          song: song!.id
-            ? { songId: song!.id }
-            : {
-                song: {
-                  title: song!.title,
-                  artistName: artist!.name,
-                  genres: extras.genres,
-                  youtubeUrl: extras.youtubeUrl.trim() || null,
-                  generatedYoutube: extras.generatedYoutube,
-                },
+      saving.current = true;
+      const repeat = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "repeat";
+      const variables = {
+        song: song!.id
+          ? { songId: song!.id }
+          : {
+              song: {
+                title: song!.title,
+                artistName: artist!.name,
+                genres: extras.genres,
+                youtubeUrl: extras.youtubeUrl.trim() || null,
+                generatedYoutube: extras.generatedYoutube,
               },
-          review: toReviewInput(review),
-        },
+            },
+        review: toReviewInput(review),
+      };
+      const payload = JSON.stringify(variables);
+      if (
+        attempt.current?.payload !== payload &&
+        typeof globalThis.crypto?.randomUUID === "function"
+      ) {
+        attempt.current = { payload, id: crypto.randomUUID() };
+      }
+      const { data } = await logReview({
+        variables: { ...variables, song: { ...variables.song, requestId: attempt.current?.id } },
       });
+      attempt.current = null;
       trackEvent({
         name: "add_review",
-        data: { machineType: review.machineType, fromScreenshot: false },
+        data: { machineType: review.machineType, fromScreenshot: attachment?.status === "read" },
       });
       toast.success(t("toast.added"));
       setDirty(false);
-      onOpenChange(false);
+      if (repeat && data) {
+        const saved = data.logReview.song;
+        setArtist(saved.artist);
+        setSong(saved);
+        setAttachment(null);
+        setReview({
+          ...emptyReview(review.machineType),
+          date: review.date,
+          keyChange: review.keyChange,
+          variant: review.variant,
+        });
+        const form = e.target as HTMLFormElement;
+        requestAnimationFrame(() =>
+          form.querySelector<HTMLInputElement>('input[id$="-score"]')?.focus(),
+        );
+      } else onOpenChange(false);
     } catch (err) {
       setErrors({ ...fieldErrors(err, t), form: errorMessage(err, t) });
+    } finally {
+      saving.current = false;
     }
   };
 
   const requestClose = (o: boolean) => {
+    if (saving.current) return;
     if (!o && dirty) setConfirmDiscard(true);
     else onOpenChange(o);
   };
@@ -340,7 +378,10 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
                           : undefined
                 }
                 onRead={() => void readImage(attachment.file)}
-                onRemove={() => setAttachment(null)}
+                onRemove={() => {
+                  photoGen.current++;
+                  setAttachment(null);
+                }}
               />
             )}
             {errors.form && (
@@ -401,12 +442,15 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
               }}
               errors={errors}
             />
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => requestClose(false)}>
                 {t("common:actions.cancel")}
               </Button>
               <Button type="submit" disabled={loading || reading}>
                 {loading ? t("log.submitting") : t("log.submit")}
+              </Button>
+              <Button type="submit" value="repeat" variant="outline" disabled={loading || reading}>
+                {t("log.repeat")}
               </Button>
             </div>
           </form>

@@ -1,0 +1,63 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { EXTRACT_REVIEW } from "@/graphql/reviews";
+import { sessionEvents } from "./apollo";
+import { UploadError } from "./errors";
+import { uploadMutation } from "./upload";
+
+const sampleFile = () => new File(["x"], "shot.png", { type: "image/png" });
+
+describe("uploadMutation session and HTTP error handling", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("emits session expired on GraphQL UNAUTHENTICATED", async () => {
+    const expired = vi.fn();
+    const off = sessionEvents.on("expired", expired);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          errors: [{ message: "unauth", extensions: { code: "UNAUTHENTICATED" } }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    try {
+      await expect(uploadMutation(EXTRACT_REVIEW, {}, "image", sampleFile())).rejects.toThrow(
+        UploadError,
+      );
+      expect(expired).toHaveBeenCalledTimes(1);
+    } finally {
+      off();
+    }
+  });
+
+  it("maps HTTP 413 without JSON body to PAYLOAD_TOO_LARGE", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("Too Large", { status: 413 }));
+    try {
+      await uploadMutation(EXTRACT_REVIEW, {}, "image", sampleFile());
+      expect.unreachable("should reject");
+    } catch (err) {
+      expect(err).toBeInstanceOf(UploadError);
+      expect((err as UploadError).errors[0]?.extensions?.code).toBe("PAYLOAD_TOO_LARGE");
+    }
+  });
+
+  it("emits service unavailable on HTTP 503 and network failure", async () => {
+    const unavailable = vi.fn();
+    const off = sessionEvents.on("unavailable", unavailable);
+    try {
+      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("", { status: 503 }));
+      await expect(uploadMutation(EXTRACT_REVIEW, {}, "image", sampleFile())).rejects.toThrow(
+        UploadError,
+      );
+      vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      await expect(uploadMutation(EXTRACT_REVIEW, {}, "image", sampleFile())).rejects.toThrow(
+        UploadError,
+      );
+      expect(unavailable).toHaveBeenCalledTimes(2);
+    } finally {
+      off();
+    }
+  });
+});

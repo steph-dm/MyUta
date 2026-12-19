@@ -1,7 +1,12 @@
 package service
 
 import (
+	"bytes"
+	"errors"
 	"testing"
+
+	"github.com/steph-dm/MyUta/backend/internal/apperror"
+	"github.com/steph-dm/MyUta/backend/internal/config"
 )
 
 func TestCSVFormulaProtection(t *testing.T) {
@@ -50,5 +55,20 @@ func TestParseCSVAcceptsOldAndNewHeaders(t *testing.T) {
 	}
 	if _, err := parseImport("x.json", []byte(`{"reviews": [`)); err == nil {
 		t.Error("broken JSON accepted")
+	}
+}
+
+func TestParseCSVStopsAtMaxImportRows(t *testing.T) {
+	var buf bytes.Buffer
+	buf.WriteString("date,song,artist,score,machine_type\n")
+	for range config.MaxImportRows + 50 {
+		buf.WriteString("2026-01-01,Song,Artist,90,DAM\n")
+	}
+	// Trailing malformed row far past MaxImportRows proves streaming stopped before parsing the whole file.
+	buf.WriteString("\"unclosed quote\n")
+	_, err := parseImport("huge.csv", buf.Bytes())
+	var ae *apperror.AppError
+	if !errors.As(err, &ae) || ae.Reason != apperror.ReasonImportTooManyRows {
+		t.Fatalf("expected IMPORT_TOO_MANY_ROWS before trailing garbage, got: %v", err)
 	}
 }

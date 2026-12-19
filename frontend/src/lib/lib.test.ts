@@ -20,7 +20,10 @@ describe("youtube links (same rules as the backend validator)", () => {
     ["https://music.youtube.com/watch?v=abc12345678", "abc12345678"],
     ["https://www.youtube.com/shorts/abc12345678", "abc12345678"],
     ["https://www.youtube.com/live/abc12345678", "abc12345678"],
+    ["https://www.youtube.com/watch/extra?v=abc12345678", null],
     ["https://youtube.com.evil.example/watch?v=abc12345678", null],
+    ["https://user:pass@www.youtube.com/watch?v=abc12345678", null],
+    [`https://www.youtube.com/watch?v=abc12345678&pad=${"a".repeat(1000)}`, null],
     ["javascript:alert(document.domain)//youtube.com/watch?v=abc12345", null],
     ["www.youtube.com/watch?v=abc12345678", null],
   ])("%s", (url, id) => expect(videoId(url)).toBe(id));
@@ -107,6 +110,9 @@ describe("misc helpers", () => {
     expect(
       filenameFromDisposition(`attachment; filename="a.csv"; filename*=UTF-8''%E6%AD%8C.csv`, "x"),
     ).toBe("歌.csv");
+    expect(filenameFromDisposition(`attachment; filename*=UTF-8''%ZZbad.csv`, "fallback.csv")).toBe(
+      "fallback.csv",
+    );
   });
   it("initials of Japanese names", () => {
     expect(initials("田中太郎")).toBe("田中");
@@ -116,6 +122,8 @@ describe("misc helpers", () => {
     expect(safeNext("/songs/1?x=1")).toBe("/songs/1?x=1");
     expect(safeNext("//evil.example")).toBe("/dashboard");
     expect(safeNext("/\\evil.example")).toBe("/dashboard");
+    expect(safeNext("/songs\\evil")).toBe("/dashboard");
+    expect(safeNext("/songs\r\nLocation: evil")).toBe("/dashboard");
     expect(safeNext("https://evil.example")).toBe("/dashboard");
     expect(safeNext(null)).toBe("/dashboard");
   });

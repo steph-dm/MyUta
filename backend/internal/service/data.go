@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -33,6 +34,7 @@ type DataService struct{ d Deps }
 // --- export ---------------------------------------------------------------------------------------
 
 type exportReview struct {
+	CreatedAt   time.Time            `json:"createdAt"`
 	Date        string               `json:"date"`
 	Score       float64              `json:"score"`
 	MachineType domain.MachineType   `json:"machineType"`
@@ -68,6 +70,8 @@ type exportDoc struct {
 	Profile         map[string]any   `json:"profile"`
 	Reviews         []exportReview   `json:"reviews"`
 	Favorites       []exportFavorite `json:"favorites"`
+	Library         []exportFavorite `json:"unreviewedSongs,omitempty"`
+	EmptyArtists    []string         `json:"emptyArtists,omitempty"`
 	FavoriteArtists []string         `json:"favoriteArtists"`
 	Goals           []exportGoal     `json:"goals"`
 }
@@ -80,13 +84,18 @@ type ExportFile struct {
 }
 
 // csvColumns is the CSV layout, used for export and recognised on import.
-var csvColumns = []string{"date", "song", "artist", "score", "machine_type", "key_change", "variant", "genres", "issues", "notes", "youtube_url"}
+var csvColumns = []string{"date", "song", "artist", "score", "machine_type", "key_change", "variant", "genres", "issues", "notes", "youtube_url", "created_at", "details"}
 
 func (s *DataService) Export(ctx context.Context, format string) (*ExportFile, error) {
 	id, err := caller(ctx)
 	if err != nil {
 		return nil, err
 	}
+	if err := s.d.Limiter.Take(ratelimit.Export, id.UserID); err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
 	data, err := s.d.Store.ExportData(ctx, id.UserID)
 	if err != nil {
 		return nil, err
@@ -97,7 +106,7 @@ func (s *DataService) Export(ctx context.Context, format string) (*ExportFile, e
 	reviews := make([]exportReview, 0, len(data.Reviews))
 	for _, r := range data.Reviews {
 		reviews = append(reviews, exportReview{
-			Date: scalar.FormatDate(r.Review.PerformedOn), Score: r.Review.Score, MachineType: r.Review.MachineType,
+			CreatedAt: r.Review.CreatedAt.UTC(), Date: scalar.FormatDate(r.Review.PerformedOn), Score: r.Review.Score, MachineType: r.Review.MachineType,
 			KeyChange: r.Review.KeyChange, Variant: r.Review.Variant, Issues: nonNil(r.Review.Issues), Notes: r.Review.Notes,
 			Details: r.Review.Details, Song: r.SongTitle, Artist: r.ArtistName, Genres: nonNil(r.Genres), YouTubeURL: r.YouTubeURL,
 		})
@@ -110,10 +119,14 @@ func (s *DataService) Export(ctx context.Context, format string) (*ExportFile, e
 		w := csv.NewWriter(&buf)
 		_ = w.Write(csvColumns)
 		for _, r := range reviews {
+			details, e := json.Marshal(r.Details)
+			if e != nil {
+				return nil, e
+			}
 			_ = w.Write([]string{
 				r.Date, csvSafe(r.Song), csvSafe(r.Artist), strconv.FormatFloat(r.Score, 'f', -1, 64),
 				string(r.MachineType), strconv.Itoa(r.KeyChange), csvSafe(deref(r.Variant)),
-				joinEnum(r.Genres), joinEnum(r.Issues), csvSafe(deref(r.Notes)), csvSafe(deref(r.YouTubeURL)),
+				joinEnum(r.Genres), joinEnum(r.Issues), csvSafe(deref(r.Notes)), csvSafe(deref(r.YouTubeURL)), r.CreatedAt.Format(time.RFC3339Nano), string(details),
 			})
 		}
 		w.Flush()
@@ -126,6 +139,10 @@ func (s *DataService) Export(ctx context.Context, format string) (*ExportFile, e
 				"language": data.User.Language, "createdAt": data.User.CreatedAt.UTC().Format(time.RFC3339),
 			},
 			Reviews: reviews, Favorites: []exportFavorite{}, FavoriteArtists: nonNil(data.FavoriteArtists), Goals: []exportGoal{},
+		}
+		doc.EmptyArtists = data.EmptyArtists
+		for _, u := range data.Library {
+			doc.Library = append(doc.Library, exportFavorite{Song: u.SongTitle, Artist: u.ArtistName, Genres: nonNil(u.Genres), YouTubeURL: u.YouTubeURL})
 		}
 		for _, f := range data.FavoriteSongs {
 			doc.Favorites = append(doc.Favorites, exportFavorite{Song: f.SongTitle, Artist: f.ArtistName, Genres: nonNil(f.Genres), YouTubeURL: f.YouTubeURL})
@@ -142,7 +159,7 @@ func (s *DataService) Export(ctx context.Context, format string) (*ExportFile, e
 
 // csvSafe stops spreadsheet programs from running cell contents as formulas.
 func csvSafe(s string) string {
-	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
+	if s != "" && strings.ContainsRune("=+-@\t\r\n", rune(s[0])) {
 		return "'" + s
 	}
 	return s
@@ -150,7 +167,7 @@ func csvSafe(s string) string {
 
 // csvUnsafe reverses csvSafe on import.
 func csvUnsafe(s string) string {
-	if len(s) > 1 && s[0] == '\'' && strings.ContainsRune("=+-@\t\r", rune(s[1])) {
+	if len(s) > 1 && s[0] == '\'' && strings.ContainsRune("=+-@\t\r\n", rune(s[1])) {
 		return s[1:]
 	}
 	return s
@@ -178,6 +195,7 @@ type ImportResult struct {
 
 // importReview accepts version 1 (RFC 3339 dates, no keyChange) and version 2.
 type importReview struct {
+	CreatedAt   time.Time            `json:"createdAt"`
 	Date        string               `json:"date"`
 	Score       json.Number          `json:"score"`
 	MachineType string               `json:"machineType"`
@@ -198,6 +216,8 @@ type importDoc struct {
 	Version         int              `json:"version"`
 	Reviews         []importReview   `json:"reviews"`
 	Favorites       []exportFavorite `json:"favorites"`
+	Library         []exportFavorite `json:"unreviewedSongs,omitempty"`
+	EmptyArtists    []string         `json:"emptyArtists,omitempty"`
 	FavoriteArtists []string         `json:"favoriteArtists"`
 	Goals           []exportGoal     `json:"goals"`
 }
@@ -225,15 +245,16 @@ func (s *DataService) Import(ctx context.Context, filename string, file io.Reade
 	if err != nil {
 		return nil, err
 	}
-	if len(doc.Reviews) > config.MaxImportRows {
+	if len(doc.Reviews) > config.MaxImportRows || len(doc.Library)+len(doc.EmptyArtists)+len(doc.Goals)+len(doc.Favorites)+len(doc.FavoriteArtists) > config.MaxImportRows*3 {
 		return nil, apperror.BadInput(apperror.ReasonImportTooManyRows, "file",
 			fmt.Sprintf("A file can contain at most %d reviews", config.MaxImportRows))
 	}
 
 	res := &ImportResult{Errors: []RowError{}}
 	type validRow struct {
-		song   *cleanSong
-		review ReviewInput
+		created time.Time
+		song    *cleanSong
+		review  ReviewInput
 	}
 	var rows []validRow
 	for i, r := range doc.Reviews {
@@ -248,9 +269,11 @@ func (s *DataService) Import(ctx context.Context, filename string, file io.Reade
 			res.ReviewsSkipped++
 			continue
 		}
-		rows = append(rows, validRow{song: song, review: in})
+		rows = append(rows, validRow{song: song, review: in, created: r.CreatedAt})
 	}
 
+	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
 	err = s.d.Store.InTx(ctx, func(tx storage.Store) error {
 		songIDs := map[string]string{}
 		songID := func(c *cleanSong) (string, error) {
@@ -264,6 +287,35 @@ func (s *DataService) Import(ctx context.Context, filename string, file io.Reade
 			}
 			return v, err
 		}
+		existing, err := tx.ImportSnapshot(ctx, id.UserID)
+		if err != nil {
+			return err
+		}
+		counts := map[[32]byte]int{}
+		for i := range existing {
+			counts[takeKey(&existing[i])]++
+		}
+		for i, name := range doc.EmptyArtists {
+			clean, e := validator.ArtistName(name)
+			if e != nil {
+				res.Errors = append(res.Errors, rowError("emptyArtists", i+1, e))
+				continue
+			}
+			if _, e = tx.EnsureArtist(ctx, id.UserID, clean); e != nil {
+				return e
+			}
+		}
+		for i, f := range doc.Library {
+			clean, e := SongInput{Title: f.Song, ArtistName: f.Artist, Genres: f.Genres, YouTubeURL: f.YouTubeURL}.clean()
+			if e != nil {
+				res.Errors = append(res.Errors, rowError("unreviewedSongs", i+1, e))
+				continue
+			}
+			if _, e = songID(clean); e != nil {
+				return e
+			}
+		}
+		var insert []*storage.Review
 		for _, row := range rows {
 			sid, err := songID(row.song)
 			if err != nil {
@@ -273,21 +325,22 @@ func (s *DataService) Import(ctx context.Context, filename string, file io.Reade
 			if err := row.review.apply(rev, s.d.Now()); err != nil {
 				return err // already validated; cannot happen
 			}
-			dup, err := tx.ReviewExists(ctx, rev)
-			if err != nil {
-				return err
-			}
-			if dup {
+			rev.CreatedAt = row.created.UTC()
+			rev.Issues = nonNil(rev.Issues)
+			key := takeKey(rev)
+			if counts[key] > 0 {
+				counts[key]--
 				res.ReviewsDuplicate++
 				continue
 			}
-			if err := tx.CreateReview(ctx, rev); err != nil {
-				return err
-			}
-			res.ReviewsImported++
+			insert = append(insert, rev)
 		}
+		if err = tx.InsertTakes(ctx, insert); err != nil {
+			return err
+		}
+		res.ReviewsImported = len(insert)
 		for i, f := range doc.Favorites {
-			c, err := SongInput{Title: csvUnsafe(f.Song), ArtistName: csvUnsafe(f.Artist), Genres: f.Genres, YouTubeURL: f.YouTubeURL}.clean()
+			c, err := SongInput{Title: f.Song, ArtistName: f.Artist, Genres: f.Genres, YouTubeURL: f.YouTubeURL}.clean()
 			if err != nil {
 				res.Errors = append(res.Errors, rowError("favorites", i+1, err))
 				continue
@@ -302,7 +355,7 @@ func (s *DataService) Import(ctx context.Context, filename string, file io.Reade
 			res.FavoritesImported++
 		}
 		for i, name := range doc.FavoriteArtists {
-			clean, err := validator.ArtistName(csvUnsafe(name))
+			clean, err := validator.ArtistName(name)
 			if err != nil {
 				res.Errors = append(res.Errors, rowError("favoriteArtists", i+1, err))
 				continue
@@ -317,8 +370,15 @@ func (s *DataService) Import(ctx context.Context, filename string, file io.Reade
 		}
 		for i, g := range doc.Goals {
 			c, err := SongInput{Title: g.Song, ArtistName: g.Artist}.clean()
-			if err == nil && (!g.MachineType.IsValid() || g.TargetScore <= 0 || g.TargetScore > 100) {
-				err = apperror.BadInput(apperror.ReasonScoreRange, "targetScore", "Invalid goal")
+			var target float64
+			if err == nil {
+				if !g.MachineType.IsValid() {
+					err = apperror.BadInput(apperror.ReasonInvalidMachine, "machineType", "Invalid machine type")
+				} else if v, serr := validator.Score(g.TargetScore); serr != nil || v <= 0 {
+					err = apperror.BadInput(apperror.ReasonScoreRange, "targetScore", "Invalid goal")
+				} else {
+					target = v
+				}
 			}
 			if err != nil {
 				res.Errors = append(res.Errors, rowError("goals", i+1, err))
@@ -328,7 +388,6 @@ func (s *DataService) Import(ctx context.Context, filename string, file io.Reade
 			if err != nil {
 				return err
 			}
-			target := g.TargetScore
 			if err := tx.SetGoal(ctx, id.UserID, sid, g.MachineType, &target); err != nil {
 				return err
 			}
@@ -340,6 +399,12 @@ func (s *DataService) Import(ctx context.Context, filename string, file io.Reade
 		return nil, err
 	}
 	return res, nil
+}
+
+// Count equal observations, independent of generated IDs and import time.
+func takeKey(r *storage.Review) [32]byte {
+	data, _ := json.Marshal([]any{r.SongID, scalar.FormatDate(r.PerformedOn), r.Score, r.MachineType, r.KeyChange, r.Variant, nonNil(r.Issues), r.Notes, r.Details})
+	return sha256.Sum256(data)
 }
 
 func validateImportRow(r importReview, now time.Time) (*cleanSong, ReviewInput, *RowError) {
@@ -362,7 +427,7 @@ func validateImportRow(r importReview, now time.Time) (*cleanSong, ReviewInput, 
 	for _, i := range r.Issues {
 		issues = append(issues, domain.Issue(strings.ToUpper(strings.TrimSpace(i))))
 	}
-	song, err := SongInput{Title: csvUnsafe(r.Song), ArtistName: csvUnsafe(r.Artist), Genres: genres, YouTubeURL: r.YouTubeURL, GeneratedYoutube: false}.clean()
+	song, err := SongInput{Title: r.Song, ArtistName: r.Artist, Genres: genres, YouTubeURL: r.YouTubeURL, GeneratedYoutube: false}.clean()
 	if err != nil {
 		return nil, ReviewInput{}, toRowError(err)
 	}
@@ -413,7 +478,7 @@ func parseImport(filename string, data []byte) (*importDoc, error) {
 		var doc importDoc
 		dec := json.NewDecoder(bytes.NewReader(trimmed))
 		dec.UseNumber()
-		if err := dec.Decode(&doc); err != nil {
+		if err := dec.Decode(&doc); err != nil || dec.Decode(new(any)) != io.EOF || (doc.Reviews == nil && doc.Library == nil && doc.Favorites == nil && doc.FavoriteArtists == nil && doc.EmptyArtists == nil && doc.Goals == nil) {
 			return nil, invalidImport("The file is not valid MyUta JSON")
 		}
 		if doc.Version > ExportFormatVersion {
@@ -424,17 +489,22 @@ func parseImport(filename string, data []byte) (*importDoc, error) {
 	return parseCSV(trimmed)
 }
 
-// parseCSV reads the CSV export (and the older column names).
+// parseCSV streams the CSV export (and older column names), stopping as soon
+// as MaxImportRows is exceeded so oversized files are not materialized in RAM.
 func parseCSV(data []byte) (*importDoc, error) {
 	r := csv.NewReader(bytes.NewReader(data))
-	r.FieldsPerRecord = -1
-	records, err := r.ReadAll()
-	if err != nil || len(records) == 0 {
+	r.FieldsPerRecord = 0
+	header, err := r.Read()
+	if err != nil || len(header) == 0 {
 		return nil, invalidImport("The file is not valid CSV")
 	}
 	col := map[string]int{}
-	for i, h := range records[0] {
-		col[strings.ReplaceAll(strings.ToLower(strings.TrimSpace(h)), "_", "")] = i
+	for i, h := range header {
+		key := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(h)), "_", "")
+		if _, found := col[key]; found {
+			return nil, invalidImport("Duplicate CSV column")
+		}
+		col[key] = i
 	}
 	for _, required := range []string{"date", "song", "artist", "score", "machinetype"} {
 		if _, ok := col[required]; !ok {
@@ -464,15 +534,38 @@ func parseCSV(data []byte) (*importDoc, error) {
 		return out
 	}
 	doc := &importDoc{Version: ExportFormatVersion}
-	for i, rec := range records[1:] {
+	for rowNum := 2; ; rowNum++ {
+		rec, err := r.Read()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, invalidImport("The file is not valid CSV")
+		}
 		if len(rec) == 1 && strings.TrimSpace(rec[0]) == "" {
 			continue
+		}
+		if len(doc.Reviews) >= config.MaxImportRows {
+			return nil, apperror.BadInput(apperror.ReasonImportTooManyRows, "file",
+				fmt.Sprintf("A file can contain at most %d reviews", config.MaxImportRows))
 		}
 		ir := importReview{
 			Date: get(rec, "date"), Score: json.Number(get(rec, "score")), MachineType: get(rec, "machinetype"),
 			Variant: opt(rec, "variant"), Issues: list(get(rec, "issues")), Notes: opt(rec, "notes"),
-			Song: get(rec, "song"), Artist: get(rec, "artist"), Genres: list(get(rec, "genres")),
-			YouTubeURL: opt(rec, "youtubeurl"), row: i + 2,
+			Song: csvUnsafe(get(rec, "song")), Artist: csvUnsafe(get(rec, "artist")), Genres: list(get(rec, "genres")),
+			YouTubeURL: opt(rec, "youtubeurl"), row: rowNum,
+		}
+		if stamp := get(rec, "createdat"); stamp != "" {
+			created, e := time.Parse(time.RFC3339Nano, stamp)
+			if e != nil {
+				return nil, invalidImport("Invalid CSV created_at")
+			}
+			ir.CreatedAt = created
+		}
+		if details := get(rec, "details"); details != "" {
+			if json.Unmarshal([]byte(details), &ir.Details) != nil {
+				return nil, invalidImport("Invalid CSV score details")
+			}
 		}
 		if k := get(rec, "keychange"); k != "" {
 			n, err := strconv.Atoi(strings.TrimPrefix(csvUnsafe(k), "+"))

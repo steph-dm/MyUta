@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation } from "@apollo/client";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { UPDATE_REVIEW } from "@/graphql/reviews";
+import { REVIEW_LISTS, UPDATE_REVIEW } from "@/graphql/reviews";
 import type { ReviewCoreFragment } from "@/gql/graphql";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,7 +22,6 @@ import {
   type ReviewErrors,
   type ReviewFormValues,
 } from "./form";
-import { REVIEW_LISTS } from "./LogReviewDialog";
 
 interface Props {
   review: ReviewCoreFragment | null;

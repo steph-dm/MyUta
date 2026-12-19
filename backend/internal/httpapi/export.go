@@ -28,6 +28,11 @@ func Export(data *service.DataService) http.Handler {
 			switch {
 			case errors.As(err, &ae) && ae.Code == apperror.CodeUnauthenticated:
 				middleware.WriteError(w, http.StatusUnauthorized, ae)
+			case errors.As(err, &ae) && ae.Code == apperror.CodeRateLimited:
+				if secs, ok := ae.Extra["retryAfterSeconds"].(int); ok && secs > 0 {
+					w.Header().Set("Retry-After", strconv.Itoa(secs))
+				}
+				middleware.WriteError(w, http.StatusTooManyRequests, ae)
 			case errors.As(err, &ae):
 				middleware.WriteError(w, http.StatusBadRequest, ae)
 			default:

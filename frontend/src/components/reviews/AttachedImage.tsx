@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2, ScanText, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,9 +27,19 @@ interface Props {
 /** The attached result photo: preview, name and size, with "Read result" and "Remove". */
 export default function AttachedImage({ file, status, message, canRead, onRead, onRemove }: Props) {
   const { t } = useTranslation("reviews");
-  const url = useMemo(() => URL.createObjectURL(file), [file]);
-  useEffect(() => () => URL.revokeObjectURL(url), [url]);
-  const reading = status === "reading" || status === "converting";
+  const imgRef = useRef<HTMLImageElement>(null);
+  const converting = status === "converting";
+  useEffect(() => {
+    const img = imgRef.current;
+    if (converting || !img) return;
+    const objectUrl = URL.createObjectURL(file);
+    img.src = objectUrl;
+    return () => {
+      img.removeAttribute("src");
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [file, converting]);
+  const reading = status === "reading" || converting;
 
   return (
     <div
@@ -37,7 +47,7 @@ export default function AttachedImage({ file, status, message, canRead, onRead, 
       aria-label={t("photo.label")}
       className="flex items-start gap-3 rounded-lg border bg-muted/30 p-3"
     >
-      {status === "converting" ? (
+      {converting ? (
         <div
           className="flex h-20 w-20 shrink-0 items-center justify-center rounded-md border bg-muted"
           aria-hidden="true"
@@ -46,7 +56,7 @@ export default function AttachedImage({ file, status, message, canRead, onRead, 
         </div>
       ) : (
         <img
-          src={url}
+          ref={imgRef}
           alt={t("photo.preview", { name: file.name })}
           className="h-20 w-20 shrink-0 rounded-md object-cover border"
         />
@@ -77,7 +87,7 @@ export default function AttachedImage({ file, status, message, canRead, onRead, 
               variant={status === "read" ? "outline" : "default"}
               disabled={reading}
               onClick={onRead}
-              className="gap-1"
+              className="gap-1 whitespace-normal h-auto min-h-10 max-w-full"
             >
               {reading ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -97,7 +107,7 @@ export default function AttachedImage({ file, status, message, canRead, onRead, 
             variant="ghost"
             disabled={reading}
             onClick={onRemove}
-            className="gap-1"
+            className="gap-1 whitespace-normal h-auto min-h-10 max-w-full"
           >
             <X className="h-4 w-4" aria-hidden="true" />
             {t("photo.remove")}

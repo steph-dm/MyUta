@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@apollo/client";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { MessageSquareText, Pencil, Share2, Trash2 } from "lucide-react";
-import { DELETE_REVIEWS, REVIEWS } from "@/graphql/reviews";
+import { DELETE_REVIEWS, REVIEW_LISTS, REVIEWS } from "@/graphql/reviews";
 import type { ReviewFilter, ReviewWithSongFragment } from "@/gql/graphql";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -35,7 +35,6 @@ import { MACHINES } from "@/lib/machines";
 import { shareScoreCard } from "@/lib/scoreCard";
 import EditReviewDialog from "./EditReviewDialog";
 import ReviewsToolbar from "./ReviewsToolbar";
-import { REVIEW_LISTS } from "./LogReviewDialog";
 
 interface Props {
   /** Fixed filter, e.g. one machine or one song. */
@@ -248,13 +247,13 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
                   <TableCell className="max-w-[280px]">
                     <Link
                       to={`/songs/${r.song.id}`}
-                      className="font-medium hover:underline block truncate"
+                      className="font-medium hover:underline block truncate min-h-6 leading-6"
                     >
                       {r.song.title}
                     </Link>
                     <Link
                       to={`/artists/${r.song.artist.id}`}
-                      className="text-xs text-muted-foreground hover:underline block truncate"
+                      className="text-xs text-muted-foreground hover:underline block truncate min-h-6 leading-6"
                     >
                       {r.song.artist.name}
                     </Link>
@@ -304,7 +303,7 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
                 {!readOnly && (
                   <input
                     type="checkbox"
-                    className="mt-1"
+                    className="mt-1 h-5 w-5 shrink-0"
                     checked={state.selected.has(r.id)}
                     onChange={() => state.toggle(r.id)}
                     aria-label={t("table.select", { song: r.song.title, date: formatDay(r.date) })}
@@ -315,13 +314,13 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
                     <>
                       <Link
                         to={`/songs/${r.song.id}`}
-                        className="font-medium hover:underline block truncate"
+                        className="font-medium hover:underline block truncate min-h-6 leading-6"
                       >
                         {r.song.title}
                       </Link>
                       <Link
                         to={`/artists/${r.song.artist.id}`}
-                        className="text-sm text-muted-foreground hover:underline block truncate"
+                        className="text-sm text-muted-foreground hover:underline block truncate min-h-6 leading-6"
                       >
                         {r.song.artist.name}
                       </Link>

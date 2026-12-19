@@ -64,10 +64,15 @@ const songsMock = (songs: { id: string; title: string }[]): MockedResponse => ({
 });
 
 async function readScreenshot() {
+  const { uploadMutation } = await import("@/lib/upload");
+  vi.mocked(uploadMutation).mockClear();
   const input = document.querySelector<HTMLInputElement>('input[type="file"]:not([capture])')!;
   fireEvent.change(input, {
     target: { files: [new File(["\x89PNG"], "shot.png", { type: "image/png" })] },
   });
+  const send = await screen.findByRole("button", { name: "Send to Anthropic to read" });
+  expect(uploadMutation).not.toHaveBeenCalled();
+  fireEvent.click(send);
 }
 
 describe("LogReviewDialog screenshot import", () => {
@@ -110,6 +115,40 @@ describe("LogReviewDialog screenshot import", () => {
     expect(await screen.findByText("Choose or add an artist.")).toBeInTheDocument();
     expect(screen.getByText("Enter a score between 0 and 100.")).toBeInTheDocument();
   });
+
+  it("does not overwrite a manual artist selection made while OCR is in flight", async () => {
+    const { uploadMutation } = await import("@/lib/upload");
+    let resolveOcr!: (value: { extractReviewFromImage: typeof ocrResult }) => void;
+    vi.mocked(uploadMutation).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveOcr = resolve;
+        }),
+    );
+
+    renderWithProviders(<LogReviewDialog open onOpenChange={() => undefined} />, [
+      artistsMock,
+      songsMock([{ id: "s1", title: "アイドル" }]),
+    ]);
+    await screen.findByText("Read from photo");
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]:not([capture])')!;
+    fireEvent.change(input, {
+      target: { files: [new File(["\x89PNG"], "shot.png", { type: "image/png" })] },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Send to Anthropic to read" }));
+
+    // While OCR is pending, the user manually chooses a different artist.
+    fireEvent.click(screen.getByRole("combobox", { name: "Artist" }));
+    const search = await screen.findByPlaceholderText(/search|artist/i);
+    fireEvent.change(search, { target: { value: "Ado" } });
+    fireEvent.click(await screen.findByRole("option", { name: /Ado/i }));
+    expect(screen.getByRole("combobox", { name: "Artist" })).toHaveTextContent("Ado");
+
+    // Now OCR resolves: score populates, but manually selected artist stays "Ado".
+    resolveOcr({ extractReviewFromImage: ocrResult });
+    await waitFor(() => expect(screen.getByLabelText("Score (0–100)")).toHaveValue(91.235));
+    expect(screen.getByRole("combobox", { name: "Artist" })).toHaveTextContent("Ado");
+  });
 });
 
 describe("LogReviewDialog with a photo from the Share menu", () => {
@@ -125,18 +164,18 @@ describe("LogReviewDialog with a photo from the Share menu", () => {
     );
     const group = await screen.findByRole("group", { name: "Result photo" });
     expect(group).toHaveTextContent("Screenshot_20261121.png");
-    expect(group).toHaveTextContent("Photo received from Share");
+    expect(group).toHaveTextContent("Check the shared photo");
     expect(
       screen.getByRole("img", { name: "Preview of Screenshot_20261121.png" }),
     ).toBeInTheDocument();
     expect(uploadMutation).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Read result" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send to Anthropic to read" }));
     await waitFor(() =>
       expect(screen.getByRole("combobox", { name: "Song" })).toHaveTextContent("アイドル"),
     );
     expect(vi.mocked(uploadMutation).mock.calls[0]![3]).toBe(shared);
-    expect(screen.getByRole("button", { name: "Read again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Resend to Anthropic" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
     expect(screen.queryByRole("group", { name: "Result photo" })).not.toBeInTheDocument();
@@ -146,7 +185,9 @@ describe("LogReviewDialog with a photo from the Share menu", () => {
     const big = new File([new Uint8Array(11 * 1024 * 1024)], "huge.jpg", { type: "image/jpeg" });
     renderWithProviders(<LogReviewDialog open onOpenChange={() => undefined} initialImage={big} />);
     expect(await screen.findByText(/larger than 10 MB/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Read result" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Send to Anthropic to read" }),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -160,6 +201,6 @@ describe("HEIC photos", () => {
     const group = await screen.findByRole("group", { name: "Result photo" });
     await waitFor(() => expect(group).toHaveTextContent("IMG_1234.jpg"));
     expect(heicToJpeg).toHaveBeenCalledWith(heic);
-    expect(screen.getByRole("button", { name: "Read result" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send to Anthropic to read" })).toBeInTheDocument();
   });
 });

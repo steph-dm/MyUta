@@ -4,9 +4,10 @@
 //  3. every literal t("ns:key") / t("key") in the source exists.
 // Run: npm run check:i18n  (also in CI)
 import { readFileSync, readdirSync, statSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
-const root = new URL("../src/", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../src/", import.meta.url));
 const localeDir = join(root, "i18n/locales");
 const languages = readdirSync(localeDir);
 const flat = (obj, prefix = "") =>

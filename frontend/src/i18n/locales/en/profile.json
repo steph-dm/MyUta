@@ -9,7 +9,8 @@
   },
   "recent": {
     "title": "Recent activity",
-    "description": "Your last 5 takes"
+    "description": "Your last 5 takes",
+    "none": "No takes recorded yet."
   },
   "favorites": {
     "title": "Favourites",
@@ -58,11 +59,12 @@
   "data": {
     "title": "Your data",
     "export": "Export",
-    "exportDesc": "Download all your takes, favourites and goals.",
+    "exportDesc": "JSON includes the library, takes, favourites and goals. CSV contains takes only. Neither transfers sign-in methods.",
     "import": "Import",
     "importDesc": "Add takes from a MyUta export (JSON or CSV). Takes that already exist are skipped.",
     "importing": "Importing…",
     "resultTitle": "Import finished",
+    "resultDesc": "Summary of imported, duplicate, and skipped items.",
     "resultImported": "{{count}} takes imported",
     "resultDuplicate": "{{count}} already existed",
     "resultSkipped": "{{count}} skipped because of errors",

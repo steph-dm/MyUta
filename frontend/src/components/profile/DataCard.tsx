@@ -4,12 +4,18 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Database, Download, Upload } from "lucide-react";
 import { IMPORT_DATA } from "@/graphql/account";
+import { REVIEW_LISTS } from "@/graphql/reviews";
 import type { ImportDataMutation } from "@/gql/graphql";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { REVIEW_LISTS } from "@/components/reviews/LogReviewDialog";
-import { CLIENT_HEADER } from "@/lib/apollo";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { CLIENT_HEADER, sessionEvents } from "@/lib/apollo";
 import { trackEvent } from "@/lib/analytics";
 import { downloadBlob, filenameFromDisposition } from "@/lib/download";
 import { errorMessage, UploadError } from "@/lib/errors";
@@ -28,13 +34,33 @@ export default function DataCard() {
   const exportAs = async (format: "json" | "csv") => {
     setBusy(format);
     try {
-      const res = await fetch(`/export?format=${format}`, {
-        credentials: "include",
-        headers: CLIENT_HEADER,
-      });
+      let res: Response;
+      try {
+        res = await fetch(`/export?format=${format}`, {
+          credentials: "include",
+          headers: CLIENT_HEADER,
+        });
+      } catch {
+        sessionEvents.emit("unavailable");
+        throw new UploadError([
+          { message: "Network error", extensions: { code: "NETWORK_ERROR" } },
+        ]);
+      }
       if (!res.ok) {
-        const body = await res.json().catch(() => ({ errors: [] }));
-        throw new UploadError(body.errors ?? []);
+        const body = (await res.json().catch(() => ({ errors: [] }))) as {
+          errors?: { message: string; extensions?: Record<string, unknown> }[];
+        };
+        const errors = body.errors ?? [];
+        if (res.status === 401 || errors.some((e) => e.extensions?.code === "UNAUTHENTICATED")) {
+          sessionEvents.emit("expired");
+        }
+        if (
+          res.status === 503 ||
+          errors.some((e) => e.extensions?.code === "SERVICE_UNAVAILABLE")
+        ) {
+          sessionEvents.emit("unavailable");
+        }
+        throw new UploadError(errors);
       }
       downloadBlob(
         await res.blob(),
@@ -125,6 +151,7 @@ export default function DataCard() {
         <DialogContent className="max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t("data.resultTitle")}</DialogTitle>
+            <DialogDescription className="sr-only">{t("data.resultDesc")}</DialogDescription>
           </DialogHeader>
           {result && (
             <div className="space-y-3 text-sm">

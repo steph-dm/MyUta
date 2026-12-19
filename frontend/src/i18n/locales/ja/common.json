@@ -6,7 +6,8 @@
     "artists": "アーティスト",
     "reviews": "採点記録",
     "profile": "プロフィール",
-    "main": "メインナビゲーション"
+    "main": "メインナビゲーション",
+    "skipToContent": "メインコンテンツへ移動"
   },
   "actions": {
     "save": "保存",
@@ -95,6 +96,8 @@
       "INTERNAL_SERVER_ERROR": "サーバーでエラーが発生しました。"
     },
     "reasons": {
+      "GOOGLE_PROOF_REQUIRED": "Google でもう一度本人確認してください。",
+      "RECORDING_REQUEST": "採点履歴を確認してから、もう一度記録してください。",
       "INVALID_CREDENTIALS": "メールアドレスまたはパスワードが正しくありません。",
       "WRONG_PASSWORD": "パスワードが正しくありません。",
       "EMAIL_TAKEN": "このメールアドレスは既に登録されています。",

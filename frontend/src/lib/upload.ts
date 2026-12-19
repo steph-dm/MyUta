@@ -1,6 +1,6 @@
 import type { TypedDocumentNode } from "@graphql-typed-document-node/core";
 import { print, type GraphQLFormattedError } from "graphql";
-import { CLIENT_HEADER, GRAPHQL_URL } from "./apollo";
+import { CLIENT_HEADER, GRAPHQL_URL, sessionEvents } from "./apollo";
 import { UploadError } from "./errors";
 
 /**
@@ -29,13 +29,40 @@ export async function uploadMutation<TData, TVars extends Record<string, unknown
       body,
     });
   } catch {
+    sessionEvents.emit("unavailable");
     throw new UploadError([{ message: "Network error", extensions: { code: "NETWORK_ERROR" } }]);
   }
   const json = (await res.json().catch(() => ({}))) as {
     data?: TData;
     errors?: GraphQLFormattedError[];
   };
-  if (json.errors?.length) throw new UploadError(json.errors);
+  if (json.errors?.length) {
+    if (json.errors.some((e) => e.extensions?.code === "UNAUTHENTICATED")) {
+      sessionEvents.emit("expired");
+    }
+    if (json.errors.some((e) => e.extensions?.code === "SERVICE_UNAVAILABLE")) {
+      sessionEvents.emit("unavailable");
+    }
+    throw new UploadError(json.errors);
+  }
+  if (res.status === 401) {
+    sessionEvents.emit("expired");
+    throw new UploadError([{ message: "Unauthorized", extensions: { code: "UNAUTHENTICATED" } }]);
+  }
+  if (res.status === 413) {
+    throw new UploadError([
+      {
+        message: "Payload too large",
+        extensions: { code: "PAYLOAD_TOO_LARGE", maxBytes: 10 * 1024 * 1024 },
+      },
+    ]);
+  }
+  if (res.status === 503) {
+    sessionEvents.emit("unavailable");
+    throw new UploadError([
+      { message: "Service unavailable", extensions: { code: "SERVICE_UNAVAILABLE" } },
+    ]);
+  }
   if (!json.data)
     throw new UploadError([
       { message: "Upload failed", extensions: { code: "INTERNAL_SERVER_ERROR" } },

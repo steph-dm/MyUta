@@ -44,7 +44,6 @@ i18n
     interpolation: { escapeValue: false },
     detection: { order: ["localStorage", "navigator"], caches: ["localStorage"] },
     react: { useSuspense: true },
-    showSupportNotice: false,
   });
 
 /** Keeps <html lang> in line with the UI language (fonts, screen readers, line breaking). */

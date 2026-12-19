@@ -190,8 +190,9 @@ export async function shareScoreCard(review: ScoreCardData, text: ScoreCardText)
     try {
       await navigator.share({ files: [file], title: text.shareTitle });
       return;
-    } catch {
-      // cancelled or unsupported: fall back to download
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      // share failed or unsupported: fall back to download
     }
   }
   downloadBlob(blob, filename);

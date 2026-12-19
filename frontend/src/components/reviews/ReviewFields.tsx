@@ -18,7 +18,13 @@ interface Props {
 export default function ReviewFields({ value, onChange, errors }: Props) {
   const { t } = useTranslation("reviews");
   const id = useId();
-  const [detailsOpen, setDetailsOpen] = useState(Object.keys(value.details).length > 0);
+  const hasDetails = Object.keys(value.details).length > 0;
+  const [detailsOpen, setDetailsOpen] = useState(hasDetails);
+  const [prevHasDetails, setPrevHasDetails] = useState(hasDetails);
+  if (hasDetails !== prevHasDetails) {
+    setPrevHasDetails(hasDetails);
+    if (hasDetails) setDetailsOpen(true);
+  }
   const set = <K extends keyof ReviewFormValues>(k: K, v: ReviewFormValues[K]) =>
     onChange({ ...value, [k]: v });
 
