@@ -21,7 +21,7 @@ declare global {
 let apiPromise: Promise<void> | null = null;
 function loadApi(): Promise<void> {
   if (window.YT?.Player) return Promise.resolve();
-  apiPromise ??= new Promise<void>((resolve) => {
+  apiPromise ??= new Promise<void>((resolve, reject) => {
     const previous = window.onYouTubeIframeAPIReady;
     window.onYouTubeIframeAPIReady = () => {
       previous?.();
@@ -29,6 +29,10 @@ function loadApi(): Promise<void> {
     };
     const tag = document.createElement("script");
     tag.src = "https://www.youtube.com/iframe_api";
+    tag.onerror = () => {
+      apiPromise = null;
+      reject(new Error("YouTube IFrame API failed to load"));
+    };
     document.head.appendChild(tag);
   });
   return apiPromise;
@@ -58,22 +62,26 @@ export default function FloatingPlayer() {
     let cancelled = false;
     const mount = document.createElement("div");
     host.current.replaceChildren(mount);
-    loadApi().then(() => {
-      if (cancelled || !window.YT) return;
-      player = new window.YT.Player(mount, {
-        videoId: id,
-        width: "100%",
-        height: "100%",
-        playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
-        events: {
-          // 101/150: the owner does not allow embedding; 100: removed; 2/5: invalid
-          onError: () => setFailed(true),
-          onStateChange: (e: { data: number }) => {
-            if (e.data === window.YT?.PlayerState.ENDED) onEnded.current();
+    loadApi()
+      .then(() => {
+        if (cancelled || !window.YT) return;
+        player = new window.YT.Player(mount, {
+          videoId: id,
+          width: "100%",
+          height: "100%",
+          playerVars: { autoplay: 1, playsinline: 1, rel: 0 },
+          events: {
+            // 101/150: the owner does not allow embedding; 100: removed; 2/5: invalid
+            onError: () => setFailed(true),
+            onStateChange: (e: { data: number }) => {
+              if (e.data === window.YT?.PlayerState.ENDED) onEnded.current();
+            },
           },
-        },
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
       });
-    });
     return () => {
       cancelled = true;
       player?.destroy();

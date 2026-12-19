@@ -8,7 +8,7 @@ import "./i18n";
 import { AuthProvider } from "./contexts/AuthContext";
 import { PlayerProvider } from "./contexts/PlayerContext";
 import { ThemeProvider, useTheme } from "./contexts/ThemeContext";
-import { ErrorBoundary } from "./components/shared";
+import { ErrorBoundary } from "./components/shared/chrome";
 import { createApolloClient } from "./lib/apollo";
 import { initAnalytics } from "./lib/analytics";
 import { router } from "./router";

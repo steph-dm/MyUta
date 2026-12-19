@@ -1,11 +1,11 @@
 /** Shared by the avatar component and the score card. */
 export const AVATAR_COLORS = [
-  { className: "bg-blue-500", hex: "#3b82f6" },
-  { className: "bg-sky-500", hex: "#0ea5e9" },
-  { className: "bg-green-500", hex: "#22c55e" },
-  { className: "bg-orange-500", hex: "#f97316" },
-  { className: "bg-rose-500", hex: "#f43f5e" },
-  { className: "bg-slate-500", hex: "#64748b" },
+  { className: "bg-blue-700", hex: "#1d4ed8" },
+  { className: "bg-sky-700", hex: "#0369a1" },
+  { className: "bg-green-700", hex: "#15803d" },
+  { className: "bg-orange-700", hex: "#c2410c" },
+  { className: "bg-rose-700", hex: "#be123c" },
+  { className: "bg-slate-700", hex: "#334155" },
 ] as const;
 
 export function initials(name: string, email = ""): string {

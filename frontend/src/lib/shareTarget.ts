@@ -23,16 +23,27 @@ export async function takeSharedImage(id: string): Promise<File | null> {
   const cache = await caches.open(SHARE_CACHE);
   const key = `/__share/${id}`;
   const res = await cache.match(key);
-  await cache.delete(key);
+  const claimed = await cache.delete(key);
   for (const req of await cache.keys()) {
     const old = await cache.match(req);
     const at = Number(old?.headers.get("X-Shared-At") ?? 0);
     if (!at || Date.now() - at > MAX_AGE_MS) await cache.delete(req);
   }
-  if (!res) return null;
+  if (!res || !claimed) return null;
+  const sharedAt = Number(res.headers.get("X-Shared-At"));
+  if (!Number.isFinite(sharedAt) || sharedAt > Date.now() || Date.now() - sharedAt > MAX_AGE_MS)
+    return null;
   const blob = await res.blob();
   const type = res.headers.get("Content-Type") ?? blob.type;
   if (!type.startsWith("image/")) return null;
-  const name = decodeURIComponent(res.headers.get("X-File-Name") ?? "shared-image");
+  let name = "shared-image";
+  const rawName = res.headers.get("X-File-Name");
+  if (rawName) {
+    try {
+      name = decodeURIComponent(rawName);
+    } catch {
+      name = "shared-image";
+    }
+  }
   return new File([blob], name, { type });
 }

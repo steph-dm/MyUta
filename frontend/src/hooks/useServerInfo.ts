@@ -8,7 +8,7 @@ const FALLBACK = {
   passwordMinLength: 12,
   passwordMaxBytes: 72,
   maxUploadBytes: 10 * 1024 * 1024,
-  maxImportRows: 5000,
+  maxImportRows: 10000,
   machines: [],
 };
 

@@ -18,7 +18,7 @@ const FEATURES = [
 
 /** Rendered immediately (no blank page while the session is checked). */
 export default function Landing() {
-  const { t } = useTranslation("auth");
+  const { t, i18n } = useTranslation("auth");
   const { user } = useAuth();
   if (user) return <Navigate to="/dashboard" replace />;
   return (
@@ -29,21 +29,21 @@ export default function Landing() {
             <img src="/favicon.svg" alt="" className="w-6 h-6" />
             <span className="text-lg font-bold">{t("common:appName")}</span>
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <LanguageSelector />
             <ThemeToggle />
             <Button variant="ghost" size="sm" asChild>
               <Link to="/login">{t("landing.nav.signIn")}</Link>
             </Button>
-            <Button size="sm" asChild>
+            <Button size="sm" className="hidden sm:inline-flex" asChild>
               <Link to="/register">{t("landing.nav.getStarted")}</Link>
             </Button>
           </div>
         </div>
       </header>
       <main className="flex-1">
-        <section className="max-w-4xl mx-auto px-6 py-20 text-center">
-          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight">
+        <section className="max-w-4xl mx-auto px-6 pt-12 pb-8 sm:pt-16 text-center">
+          <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-balance">
             {t("landing.hero.title")}
           </h1>
           <p className="mt-6 text-lg text-muted-foreground">{t("landing.hero.subtitle")}</p>
@@ -56,6 +56,19 @@ export default function Landing() {
             <Link to="/register">{t("landing.hero.cta")}</Link>
           </Button>
         </section>
+        <figure className="max-w-5xl mx-auto px-4 pb-12">
+          <img
+            className="w-full rounded-xl border shadow-lg"
+            src={
+              i18n.resolvedLanguage === "ja"
+                ? "/preview-dashboard-ja.png"
+                : "/preview-dashboard.png"
+            }
+            width={1280}
+            height={900}
+            alt={t("landing.preview")}
+          />
+        </figure>
         <section className="max-w-6xl mx-auto px-6 pb-20 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {FEATURES.map(({ key, icon: Icon }) => (
             <div key={key} className="rounded-lg border p-6">

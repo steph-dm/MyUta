@@ -24,6 +24,7 @@ export function ScoreChart({
   reviews: ReviewCoreFragment[];
 }) {
   useTranslation(); // re-render on language change
+  if (reviews.length === 0) return null;
   const locale = intlLocale();
   const sorted = [...reviews].sort((a, b) =>
     a.date === b.date ? a.createdAt.localeCompare(b.createdAt) : a.date.localeCompare(b.date),
@@ -113,7 +114,11 @@ export function BreakdownChart({
   }).filter((r) => r.value !== null);
   if (rows.length === 0) return null;
   return (
-    <div className="h-[220px] w-full text-foreground">
+    <div
+      className="h-[220px] w-full text-foreground"
+      role="img"
+      aria-label={`${MACHINES[machine].label}: ${rows.map((r) => `${r.name} ${r.value!.toFixed(1)}`).join(", ")}`}
+    >
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={rows} layout="vertical" margin={{ left: 20, right: 20 }}>
           <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 12, fill: "currentColor" }} />

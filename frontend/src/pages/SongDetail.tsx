@@ -22,10 +22,10 @@ import DeleteSongDialog from "@/components/songs/DeleteSongDialog";
 import GoalEditor from "@/components/songs/GoalEditor";
 import MachineStatsGrid from "@/components/songs/MachineStatsGrid";
 import ReviewsTable from "@/components/reviews/ReviewsTable";
-import LogReviewDialog from "@/components/reviews/LogReviewDialog";
 import { useFavorite } from "@/hooks/useFavorite";
 import { groupByMachine } from "@/lib/machines";
 
+const LogReviewDialog = lazy(() => import("@/components/reviews/LogReviewDialog"));
 const ScoreChart = lazy(() =>
   import("@/components/songs/Charts").then((m) => ({ default: m.ScoreChart })),
 );
@@ -41,6 +41,11 @@ export default function SongDetail() {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
+  const [logMounted, setLogMounted] = useState(false);
+  const openLog = () => {
+    setLogMounted(true);
+    setLogOpen(true);
+  };
   const { data, loading, error, refetch } = useQuery(SONG, { variables: { id } });
 
   if (loading && !data) return <PageSkeleton />;
@@ -110,7 +115,7 @@ export default function SongDetail() {
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" /> {t("delete.button")}
               </Button>
-              <Button size="sm" className="h-9 gap-1" onClick={() => setLogOpen(true)}>
+              <Button size="sm" className="h-9 gap-1" onClick={openLog}>
                 <Plus className="h-4 w-4" aria-hidden="true" /> {t("detail.add")}
               </Button>
             </div>
@@ -129,6 +134,7 @@ export default function SongDetail() {
             countLabel={
               items.length ? t("card.reviews", { count: items.length }) : t("reviews:none")
             }
+            headingAs="h2"
           >
             <div className="space-y-4">
               <GoalEditor songId={song.id} machine={type} goal={goals.get(type)} />
@@ -186,19 +192,23 @@ export default function SongDetail() {
         onClose={() => setDeleting(false)}
         onDeleted={() => navigate("/songs", { replace: true })}
       />
-      <LogReviewDialog
-        open={logOpen}
-        onOpenChange={setLogOpen}
-        preset={{
-          artist: { id: song.artist.id, name: song.artist.name },
-          song: {
-            id: song.id,
-            title: song.title,
-            genres: song.genres,
-            youtubeUrl: song.youtubeUrl,
-          },
-        }}
-      />
+      {logMounted && (
+        <Suspense fallback={null}>
+          <LogReviewDialog
+            open={logOpen}
+            onOpenChange={setLogOpen}
+            preset={{
+              artist: { id: song.artist.id, name: song.artist.name },
+              song: {
+                id: song.id,
+                title: song.title,
+                genres: song.genres,
+                youtubeUrl: song.youtubeUrl,
+              },
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

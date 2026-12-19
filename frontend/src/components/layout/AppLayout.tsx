@@ -14,7 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import UserAvatar from "@/components/ui/user-avatar";
-import { ErrorBoundary } from "@/components/shared";
+import { ErrorBoundary } from "@/components/shared/chrome";
 import ReauthDialog from "@/components/auth/ReauthDialog";
 import FloatingPlayer from "@/components/player/FloatingPlayer";
 import { useAuth } from "@/contexts/AuthContext";
@@ -59,6 +59,15 @@ export default function AppLayout() {
     setDrawerOpen(false);
   }
 
+  useEffect(() => {
+    if (!drawerOpen || isLarge) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [drawerOpen, isLarge]);
+
   // On small screens the closed drawer is inert: not focusable, hidden from screen readers.
   const hidden = !isLarge && !drawerOpen;
 
@@ -68,7 +77,7 @@ export default function AppLayout() {
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:z-[60] focus:m-2 focus:rounded focus:bg-background focus:px-3 focus:py-2"
       >
-        Skip to content
+        {t("nav.skipToContent")}
       </a>
       <header className="lg:hidden bg-card border-b fixed top-0 inset-x-0 z-40 flex items-center justify-between px-4 py-3">
         <Link to="/dashboard" className="flex items-center gap-2">

@@ -35,6 +35,9 @@ type AnalyticsEvent =
   | { name: "change_language"; data: { language: string } };
 
 export function initAnalytics(): void {
+  // Do not initialize third-party code on recovery or share hand-off pages.
+  const query = new URLSearchParams(location.search);
+  if (["token", "code", "state", "share", "google"].some((k) => query.has(k))) return;
   const src = import.meta.env.VITE_UMAMI_SCRIPT_URL;
   const websiteId = import.meta.env.VITE_UMAMI_WEBSITE_ID;
   if (!src || !websiteId) return;

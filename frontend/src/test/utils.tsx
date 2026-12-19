@@ -35,7 +35,7 @@ export const serverInfoMock = (overrides: Record<string, unknown> = {}): MockedR
         passwordMinLength: 12,
         passwordMaxBytes: 72,
         maxUploadBytes: 10485760,
-        maxImportRows: 5000,
+        maxImportRows: 10000,
         machines: [],
         ...overrides,
       },

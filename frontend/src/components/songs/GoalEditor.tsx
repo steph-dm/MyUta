@@ -78,7 +78,13 @@ export default function GoalEditor({
       ) : (
         <span className="text-muted-foreground">{t("goal.none")}</span>
       )}
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (nextOpen) setValue(goal ? String(goal.targetScore) : "");
+          setOpen(nextOpen);
+        }}
+      >
         <PopoverTrigger asChild>
           <Button variant="outline" size="sm" className="h-7">
             {t("goal.set")}

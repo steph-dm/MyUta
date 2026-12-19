@@ -39,6 +39,17 @@ describe("shared images", () => {
     expect(await takeSharedImage("../etc")).toBeNull();
   });
 
+  it("rejects a directly requested expired image and permits only one concurrent claim", async () => {
+    await put("direct0000", Date.now() - 7200000);
+    expect(await takeSharedImage("direct0000")).toBeNull();
+    await put("shared1234");
+    const claims = await Promise.all([
+      takeSharedImage("shared1234"),
+      takeSharedImage("shared1234"),
+    ]);
+    expect(claims.filter(Boolean)).toHaveLength(1);
+  });
+
   it("classifies problem values", () => {
     expect(shareProblem("unavailable")).toBe("unavailable");
     expect(shareProblem("none")).toBe("none");

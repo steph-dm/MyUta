@@ -20,27 +20,39 @@ export function useReviewTableState(baseFilter: ReviewFilter = {}) {
   const deferredSearch = useDeferredValue(search);
 
   // Every filter change goes back to the first page.
-  const resetPage =
-    <T>(set: (v: T) => void) =>
-    (v: T) => {
-      set(v);
-      setPage(1);
-    };
-  const setSearch = resetPage(setSearchRaw);
-  const setGenres = resetPage(setGenresRaw);
-  const setDatePreset = resetPage(setDatePresetRaw);
-  const setCustomFrom = resetPage(setCustomFromRaw);
-  const setCustomTo = resetPage(setCustomToRaw);
-  const setScoreSort = resetPage(setScoreSortRaw);
-  const setPageSize = (s: number) => {
+  const setSearch = useCallback((v: string) => {
+    setSearchRaw(v);
+    setPage(1);
+  }, []);
+  const setGenres = useCallback((v: Genre[]) => {
+    setGenresRaw(v);
+    setPage(1);
+  }, []);
+  const setDatePreset = useCallback((v: DatePreset) => {
+    setDatePresetRaw(v);
+    setPage(1);
+  }, []);
+  const setCustomFrom = useCallback((v: string) => {
+    setCustomFromRaw(v);
+    setPage(1);
+  }, []);
+  const setCustomTo = useCallback((v: string) => {
+    setCustomToRaw(v);
+    setPage(1);
+  }, []);
+  const setScoreSort = useCallback((v: ScoreSort) => {
+    setScoreSortRaw(v);
+    setPage(1);
+  }, []);
+  const setPageSize = useCallback((s: number) => {
     setPageSizeRaw(s);
     setPage(1);
     setSelected(new Set());
-  };
-  const goToPage = (p: number) => {
+  }, []);
+  const goToPage = useCallback((p: number) => {
     setPage(p);
     setSelected(new Set());
-  };
+  }, []);
 
   const range = useMemo(() => {
     const today = todayISO();
@@ -94,7 +106,7 @@ export function useReviewTableState(baseFilter: ReviewFilter = {}) {
     });
   }, []);
 
-  const clearAll = () => {
+  const clearAll = useCallback(() => {
     setSearchRaw("");
     setGenresRaw([]);
     setDatePresetRaw(null);
@@ -102,7 +114,7 @@ export function useReviewTableState(baseFilter: ReviewFilter = {}) {
     setCustomToRaw("");
     setScoreSortRaw(null);
     setPage(1);
-  };
+  }, []);
 
   return {
     search,

@@ -53,12 +53,44 @@ describe("service worker share target", () => {
     expect((await stored.arrayBuffer()).byteLength).toBe(4);
   });
 
+  it("checks the signature of a shared HEIC file without a MIME type", async () => {
+    const form = new FormData();
+    form.append("image", new File(["invalid"], "bad.heic"));
+    form.append("image", new File(["0000ftypheic"], "valid.heic"));
+    const res = await sw.fetch(share(form));
+    expect(res?.status).toBe(303);
+    const value = Array.from(sw.stores.get("myuta-share")!.values())[0]!;
+    expect(value.headers.get("Content-Type")).toBe("image/heic");
+    expect(value.headers.get("X-File-Name")).toBe("valid.heic");
+  });
+
   it("reports a share without an image", async () => {
     const form = new FormData();
     form.append("text", "just text");
     form.append("image", new File(["x"], "notes.txt", { type: "text/plain" }));
     const res = await sw.fetch(share(form));
     expect(res?.headers.get("Location")).toBe("https://myuta.example/reviews?share=none");
+  });
+
+  it("rejects empty 0-byte image shares", async () => {
+    const form = new FormData();
+    form.append("image", new File([], "empty.png", { type: "image/png" }));
+    const res = await sw.fetch(share(form));
+    expect(res?.headers.get("Location")).toBe("https://myuta.example/reviews?share=none");
+  });
+
+  it("returns a 503 offline fallback when navigate fails and cache is empty", async () => {
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = async () => {
+      throw new TypeError("offline");
+    };
+    try {
+      const req = { url: "https://myuta.example/dashboard", method: "GET", mode: "navigate" };
+      const res = await sw.fetch(req as unknown as Request);
+      expect(res?.status).toBe(503);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 
   it("reports a body it cannot read", async () => {
@@ -73,6 +105,9 @@ describe("service worker share target", () => {
   });
 
   it("never handles API requests", async () => {
+    expect(
+      await sw.fetch(new Request("https://myuta.example/api/auth/google/callback?code=synthetic")),
+    ).toBeUndefined();
     expect(
       await sw.fetch(new Request("https://myuta.example/graphql", { method: "POST", body: "{}" })),
     ).toBeUndefined();

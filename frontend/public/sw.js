@@ -38,18 +38,38 @@ const openTakes = (share) =>
 async function receiveShare(request) {
   try {
     const form = await request.formData();
-    const file = form
-      .getAll("image")
-      .find(
-        (f) =>
-          typeof f === "object" &&
-          f !== null &&
-          typeof f.type === "string" &&
-          f.type.startsWith("image/"),
-      );
+    let file;
+    for (const candidate of form.getAll("image")) {
+      if (!(candidate instanceof Blob) || candidate.size === 0) continue;
+      if (candidate.type.startsWith("image/")) {
+        file = candidate;
+        break;
+      }
+      // Some platforms omit HEIC's MIME type on a multipart navigation.
+      // Inspect the same ISO BMFF signature as src/lib/heic.ts before accepting.
+      if (!candidate.type || candidate.type === "application/octet-stream") {
+        const bytes = new Uint8Array(await candidate.slice(0, 12).arrayBuffer());
+        if (
+          /^ftyp(heic|heix|hevc|hevx|heim|heis|hevm|hevs|mif1|msf1)$/.test(
+            String.fromCharCode(...bytes.slice(4)),
+          )
+        ) {
+          file = new File([candidate], candidate.name || "shared.heic", { type: "image/heic" });
+          break;
+        }
+      }
+    }
     if (!file) return openTakes("none");
-    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("");
     const cache = await caches.open(SHARE_CACHE);
+    for (const key of await cache.keys()) {
+      const stored = await cache.match(key);
+      const at = Number(stored?.headers.get("X-Shared-At"));
+      if (!Number.isFinite(at) || at > Date.now() || Date.now() - at > 3600000)
+        await cache.delete(key);
+    }
     await cache.put(
       `/__share/${id}`,
       new Response(file, {
@@ -76,7 +96,12 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (event.request.method !== "GET") return;
-  if (url.pathname.startsWith("/graphql") || url.pathname.startsWith("/export")) return;
+  if (
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/graphql") ||
+    url.pathname.startsWith("/export")
+  )
+    return;
 
   // Hashed assets never change: cache first.
   if (url.pathname.startsWith("/assets/")) {
@@ -87,7 +112,10 @@ self.addEventListener("fetch", (event) => {
           fetch(event.request).then((res) => {
             if (res.ok) {
               const copy = res.clone();
-              caches.open(CACHE).then((c) => c.put(event.request, copy));
+              void caches
+                .open(CACHE)
+                .then((c) => c.put(event.request, copy))
+                .catch(() => undefined);
             }
             return res;
           }),
@@ -98,6 +126,10 @@ self.addEventListener("fetch", (event) => {
 
   // Pages: network first, cached shell when offline.
   if (event.request.mode === "navigate") {
-    event.respondWith(fetch(event.request).catch(() => caches.match("/index.html")));
+    event.respondWith(
+      fetch(event.request).catch(() =>
+        caches.match("/index.html").then((hit) => hit || new Response("Offline", { status: 503 })),
+      ),
+    );
   }
 });

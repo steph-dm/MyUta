@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@apollo/client";
 import { useTranslation } from "react-i18next";
@@ -10,8 +10,9 @@ import { EmptyState, ErrorState, FavoriteButton, PageSkeleton } from "@/componen
 import { DeleteArtistDialog, EditArtistDialog } from "@/components/artists/ArtistDialogs";
 import SongCard from "@/components/songs/SongCard";
 import EditSongDialog from "@/components/songs/EditSongDialog";
-import LogReviewDialog from "@/components/reviews/LogReviewDialog";
 import { useFavorite } from "@/hooks/useFavorite";
+
+const LogReviewDialog = lazy(() => import("@/components/reviews/LogReviewDialog"));
 
 export default function ArtistDetail() {
   const { t } = useTranslation("artists");
@@ -21,6 +22,11 @@ export default function ArtistDetail() {
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
+  const [logMounted, setLogMounted] = useState(false);
+  const openLog = () => {
+    setLogMounted(true);
+    setLogOpen(true);
+  };
   const [editingSong, setEditingSong] = useState<SongSummaryFragment | null>(null);
   const { data, loading, error, refetch } = useQuery(ARTIST, { variables: { id } });
 
@@ -55,7 +61,7 @@ export default function ArtistDetail() {
             {t("reviews:count", { count: artist.reviewCount })}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <FavoriteButton
             active={artist.isFavorite}
             onToggle={(f) => favorite.artist(artist.id, f)}
@@ -77,7 +83,7 @@ export default function ArtistDetail() {
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" /> {t("delete.button")}
           </Button>
-          <Button size="sm" className="h-9 gap-1" onClick={() => setLogOpen(true)}>
+          <Button size="sm" className="h-9 gap-1" onClick={openLog}>
             <Plus className="h-4 w-4" aria-hidden="true" /> {t("reviews:add")}
           </Button>
         </div>
@@ -108,11 +114,15 @@ export default function ArtistDetail() {
         onDeleted={() => navigate("/artists", { replace: true })}
       />
       <EditSongDialog song={editingSong} onClose={() => setEditingSong(null)} />
-      <LogReviewDialog
-        open={logOpen}
-        onOpenChange={setLogOpen}
-        preset={{ artist: { id: artist.id, name: artist.name } }}
-      />
+      {logMounted && (
+        <Suspense fallback={null}>
+          <LogReviewDialog
+            open={logOpen}
+            onOpenChange={setLogOpen}
+            preset={{ artist: { id: artist.id, name: artist.name } }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

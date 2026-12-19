@@ -15,7 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/shared";
-import { REVIEW_LISTS } from "@/components/reviews/LogReviewDialog";
+import { REVIEW_LISTS } from "@/graphql/reviews";
 import { trackEvent } from "@/lib/analytics";
 import { errorMessage, fieldErrors } from "@/lib/errors";
 import { isValidYouTubeUrl } from "@/lib/youtube";

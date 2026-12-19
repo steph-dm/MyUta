@@ -10,21 +10,29 @@ const HOSTS = new Set([
   "youtu.be",
 ]);
 const ID_RE = /^[A-Za-z0-9_-]{6,20}$/;
+const MAX_URL_CHARS = 500;
 
 export function videoId(link: string | null | undefined): string | null {
   if (!link) return null;
+  const trimmed = link.trim();
+  if (!trimmed || Array.from(trimmed).length > MAX_URL_CHARS) return null;
   let u: URL;
   try {
-    u = new URL(link.trim());
+    u = new URL(trimmed);
   } catch {
     return null;
   }
-  if ((u.protocol !== "https:" && u.protocol !== "http:") || !HOSTS.has(u.hostname.toLowerCase()))
+  if (
+    u.username ||
+    u.password ||
+    (u.protocol !== "https:" && u.protocol !== "http:") ||
+    !HOSTS.has(u.hostname.toLowerCase())
+  )
     return null;
   const parts = u.pathname.replace(/^\/+|\/+$/g, "").split("/");
   let id: string | null = null;
   if (u.hostname.toLowerCase() === "youtu.be") id = parts[0] ?? null;
-  else if (parts[0] === "watch") id = u.searchParams.get("v");
+  else if (parts.length === 1 && parts[0] === "watch") id = u.searchParams.get("v");
   else if (["embed", "shorts", "live", "v"].includes(parts[0] ?? "")) id = parts[1] ?? null;
   return id && ID_RE.test(id) ? id : null;
 }
