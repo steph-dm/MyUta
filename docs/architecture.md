@@ -39,3 +39,11 @@ and GraphQL validation errors, everything else is logged and masked.
 Lists are paginated, filtered and sorted on the server. After a mutation that changes a list,
 the affected queries are refetched by name; updates of single objects come back in the
 mutation result and update the normalised cache.
+
+## Optional identity and retry boundaries
+
+React reads Google availability through a client-header-protected POST. Only the exact OAuth callback accepts a provider GET. Both are wired in internal/app and internal/service/google.go. They share request context, Bun, the rate limiter and session manager. PostgreSQL is consulted for every session, including across replicas. A rotated cookie is issued after commit. Password proof is mandatory for password users. A nullable password argument requests consumption of a fresh Google-only session proof. A missing proof fails closed. See [Google sign-in](GOOGLE_SIGN_IN.md).
+
+The React form keeps a request UUID in memory for an unchanged pending submission. The optional SongRefInput.requestId travels through generated Apollo and gqlgen types to LogReview. A transaction-scoped lock, payload digest and partial per-user unique index make retries converge. A changed payload cannot reuse the same ID. An intentional next take gets a fresh ID even at the same time. There is no calendar uniqueness. Deleting the take also deletes this retry record.
+
+Imports serialize by user. A pre-import count of each normalized observation preserves repeated identical rows within one backup. Inserts run in batches of 200 inside the transaction. The snapshot costs memory proportional to existing takes. CSV is for take exchange and JSON also carries library relationships. Neither format restores login methods, sessions or account ownership.

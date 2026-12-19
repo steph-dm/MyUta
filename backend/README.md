@@ -34,4 +34,4 @@ stable `reason` (e.g. `EMAIL_TAKEN`, `DUPLICATE_SONG`) and `field`; see `interna
 ## Limits
 
 Query cost 2000 (lists cost page size × fields), depth 10, 15 root fields; JSON bodies 1 MB,
-uploads 10 MB; imports up to 5000 takes.
+uploads 10 MB; imports up to 10,000 takes.

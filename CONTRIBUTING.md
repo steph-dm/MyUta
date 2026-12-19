@@ -20,3 +20,7 @@
   placeholders and keys used in the code.
 - **Machines** are defined in one place per side; see `docs/adding-a-machine.md`.
 - Format: `gofmt`/`goimports` (golangci-lint) and Prettier (`npm run format`).
+
+## Isolated verification
+
+Use [the PowerShell QA runner](docs/RELEASE_VERIFICATION.md) for migrations, test databases and browser QA. Fixtures use synthetic users and no live providers. Run both generators twice and inspect the diff. The integration tag includes TestGoogleFlow, TestRecordingRetryIsolation, TestPortableRepeatedTakes and TestGoogleRollbackGuard. Use the optional browser fixture after building the frontend. Never introduce an issuer override or verification bypass into the application.

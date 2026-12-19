@@ -15,6 +15,9 @@ concurrency:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: backend
@@ -29,10 +32,12 @@ jobs:
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          go-version-file: backend/go.mod
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: "1.26.12"
           cache-dependency-path: backend/go.sum
       - name: go.mod is tidy
         run: go mod tidy && git diff --exit-code go.mod go.sum
@@ -42,13 +47,22 @@ jobs:
         run: go vet ./...
       - name: Unit tests
         run: go test -race -count=1 ./...
-      - name: Integration tests (PostgreSQL)
+      - name: Integration tests (PostgreSQL, signed Google fixture, retry races and restore)
         env:
           TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
         run: go test -race -count=1 -tags integration -coverprofile=coverage.out ./...
+      - name: Reject skipped authentication and data journeys
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+        run: |
+          set -eo pipefail
+          go test -count=1 -json -tags integration ./internal/app > "$RUNNER_TEMP/myuta-tests.json"
+          for test in TestGoogleFlow TestRecordingRetryIsolation TestPortableRepeatedTakes TestConcurrentNewSongCreation TestSensitiveAccountMutationsRejectRevokedSession; do
+            jq -es --arg test "$test" 'any(.[]; .Action=="pass" and .Test==$test)' "$RUNNER_TEMP/myuta-tests.json"
+          done
       - name: Coverage summary
         run: go tool cover -func=coverage.out | tail -1
-      - uses: golangci/golangci-lint-action@v9
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
         with:
           version: v2.11.4
           working-directory: backend
@@ -57,12 +71,17 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
           cache: npm
@@ -83,21 +102,64 @@ jobs:
 
   docker:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     needs: [backend, frontend]
     steps:
-      - uses: actions/checkout@v6
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Build backend image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: backend
           push: false
+          load: true
+          tags: myuta-backend:ci
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
       - name: Build frontend image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: frontend
           push: false
+          load: true
+          tags: myuta-frontend:ci
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
+      - name: Verify hardened read-only frontend & non-root backend containers
+        run: |
+          set -euo pipefail
+          test "$(docker image inspect myuta-backend:ci --format '{{.Config.User}}')" = "nonroot:nonroot"
+          test "$(docker image inspect myuta-frontend:ci --format '{{.Config.User}}')" = "101"
+          cid=$(docker run -d --rm \
+            --read-only \
+            --cap-drop=ALL \
+            --security-opt=no-new-privileges:true \
+            --pids-limit=256 \
+            --tmpfs /tmp \
+            --tmpfs /var/cache/nginx:uid=101,gid=101 \
+            --tmpfs /etc/nginx/conf.d:uid=101,gid=101 \
+            -e BACKEND_URL=http://127.0.0.1:4000 \
+            -e NGINX_RESOLVER=127.0.0.11 \
+            -e REAL_IP_FROM=127.0.0.1/32 \
+            -p 127.0.0.1:18080:8080 \
+            myuta-frontend:ci)
+          trap 'docker rm -f "$cid" >/dev/null 2>&1 || true' EXIT
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:18080/nginx-health | grep -qx ok; then
+              break
+            fi
+            sleep 0.5
+          done
+          curl -fsS http://127.0.0.1:18080/nginx-health | grep -qx ok
+          docker exec "$cid" test -s /etc/nginx/conf.d/default.conf
+          docker exec "$cid" test -s /etc/nginx/conf.d/snippets/security-headers.conf
+          docker exec "$cid" nginx -t
+          headers=$(curl -fsSI http://127.0.0.1:18080/index.html)
+          echo "$headers" | grep -qi '^x-frame-options: DENY'
+          echo "$headers" | grep -qi '^x-content-type-options: nosniff'
+          echo "$headers" | grep -qi '^content-security-policy:'
+          echo "$headers" | grep -qi '^strict-transport-security:'

@@ -33,3 +33,7 @@ on the internet, or `TRUSTED_PROXIES` covering untrusted networks), social engin
   peer is in `TRUSTED_PROXIES` or is the loopback address (a proxy on the same host).
   The resolved address is logged as `client_ip` in the access log.
 - Queries are limited by cost, depth and number of root fields; request bodies by size.
+
+## Federated accounts
+
+Review [Google configuration and recovery](docs/GOOGLE_SIGN_IN.md) before activation. Protect pending OAuth requests as short-lived secrets. Never include callback URLs with queries, auth cookies, authorization codes, private claims, user exports, screenshots of real accounts or environment dumps in bug reports. Server sessions are checked against PostgreSQL on each request. Google-only accounts cannot enter password reset or disconnect their last sign-in method. Restore procedures must invalidate sessions, verification links and pending requests.

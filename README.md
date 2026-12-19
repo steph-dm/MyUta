@@ -78,3 +78,11 @@ stored by MyUta.
 ## License
 
 Copyright © 2026 steph-dm. All rights reserved.
+
+## Optional Google accounts and safe local evaluation
+
+[Google setup and recovery](docs/GOOGLE_SIGN_IN.md) covers the dedicated Web client. Passwords remain available. For an existing account, sign in first and explicitly connect in Profile. Google sign-in is disabled by default.
+
+Use **Save & sing again** to retain a song, machine, key and variant while clearing the previous score and notes. Photo selection now previews locally. Send only when you want Anthropic to extract the result. JSON includes unreviewed songs, empty artists, goals and favourites. CSV carries take rows and score details.
+
+See [verification, isolated PowerShell commands and release risks](docs/RELEASE_VERIFICATION.md). Use the dedicated QA project for demo data. Do not seed an existing database.

@@ -2,6 +2,10 @@
 
 ## 2.0.0 (unreleased)
 
+- Optional Google sign-in, explicit account linking and session-bound verification. See [setup](docs/GOOGLE_SIGN_IN.md).
+- Added Goose 006 and 007, retry-safe recording, repeat entry, explicit photo transfer and more complete JSON and CSV restoration.
+- Updated machine summaries, localized previews, mobile controls and Windows validation scripts. See [verification](docs/RELEASE_VERIFICATION.md).
+
 Rewrite following the full review (`docs/REVIEW_CHECKLIST.md` lists every item and its status).
 
 **Upgrade notes:** the database is converted by migration 005 (take a backup and rehearse

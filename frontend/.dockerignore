@@ -6,3 +6,6 @@ coverage
 *.md
 Dockerfile
 .dockerignore
+e2e
+src/test
+**/*.test.*

@@ -35,3 +35,13 @@ and is licensed **LGPL-3.0**. It is shipped unmodified as its own JavaScript chu
 be replaced independently. Check that this fits the project's licence before distributing
 the app; the alternative is to remove HEIC conversion (see `src/lib/heic.ts`) and ask users
 to share screenshots instead.
+
+## Goose 006 and 007
+
+Before upgrading take an encrypted, access-controlled database backup. Test restoration in an isolated database. Run the matching backend's /app/migrate up once before switching traffic, or use the built-in startup migration lock. Plan a maintenance window for ALTER TABLE locks and the partial index build. Upgrade all API replicas before enabling Google or sending requestId. Check status, health, password login, account totals and a retry.
+
+006 permits NULL password hashes, adds Google identities, session proof expiry and pending requests. It leaves password hashes untouched. 007 adds optional per-user request IDs and payload digests to reviews. Both are additive for existing data. Older binaries using RETURNING * may reject new columns. Do not point an old binary at a new schema.
+
+Prefer disabling Google with the same backend or a forward fix. The bundled CLI exposes up and status, not down. An operator using a compatible Goose runner on a tested copy can reverse 007 first, losing retry metadata. 006 Down refuses NULL hashes. Have each Google-only user add a password through fresh proof before an approved rollback. Down removes Google mappings even for linked users. Retain a protected backup and revoke sessions. Never generate stand-in passwords. Historical 005 is irreversible.
+
+For disaster recovery retain google_accounts, users and application tables. Exclude data from sessions, auth_tokens and google_requests, or clear those tables on a disconnected recovery copy before it accepts traffic. Rotate JWT_SECRET on every replica and prevent old replicas reconnecting. Check tenant counts, constraints and old cookie rejection before cutover. A user JSON or CSV export is not a disaster recovery backup. See [rehearsal evidence](RELEASE_VERIFICATION.md).

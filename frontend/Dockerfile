@@ -17,7 +17,9 @@ RUN npm run build
 # --- runtime --------------------------------------------------------------------------
 FROM nginxinc/nginx-unprivileged:1.28-alpine
 
-COPY nginx/default.conf /etc/nginx/templates/conf.d/default.conf.template
+USER 101
+
+COPY nginx/default.conf /etc/nginx/templates/default.conf.template
 COPY nginx/security-headers.conf /etc/nginx/templates/snippets/security-headers.conf.template
 COPY --from=builder /app/build /usr/share/nginx/html
 
@@ -25,9 +27,7 @@ ENV PORT=8080 \
     BACKEND_URL=http://backend:4000 \
     NGINX_RESOLVER=127.0.0.11 \
     REAL_IP_FROM=127.0.0.1/32 \
-    CSP_ANALYTICS_ORIGIN="" \
-    # templates/<path>.template is rendered to /etc/nginx/<path> at start-up
-    NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx
+    CSP_ANALYTICS_ORIGIN=""
 EXPOSE 8080
 
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \

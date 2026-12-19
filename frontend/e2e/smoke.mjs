@@ -1,18 +1,19 @@
 // Browser smoke test of a running stack (frontend through nginx + backend + database).
 // See README.md in this folder. Not part of CI (needs a seeded database and a browser).
-import { spawnSync } from "node:child_process";
-import puppeteer from "puppeteer-core";
+import { createRequire } from "node:module";
+import { randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+const puppeteer = createRequire(import.meta.url)("puppeteer-core");
 
-const B = process.env.BASE_URL ?? "http://localhost:3000";
-const EMAIL = process.env.E2E_EMAIL ?? EMAIL;
-const PASSWORD = process.env.E2E_PASSWORD ?? "Demo-karaoke-2026";
-const DB = process.env.E2E_DATABASE_URL; // optional: enables the session-expiry step
-const PNG = new URL("../public/logo192.png", import.meta.url).pathname;
-const HEIC = process.env.E2E_HEIC_FILE; // optional: a .heic photo for the conversion step
-const psql = (sql) => {
-  const r = spawnSync("psql", [DB, "-q", "-c", sql]);
-  if (r.status !== 0) throw new Error("psql: " + r.stderr);
-};
+if (!/^utaqa[a-f0-9]{8}$/.test(process.env.MYUTA_QA_PROJECT ?? ""))
+  throw new Error("Run via qa.ps1 smoke");
+const B = "http://127.0.0.1:3197";
+const EMAIL = randomUUID() + "@example.invalid";
+const PASSWORD = "Demo-karaoke-2026";
+const PNG = fileURLToPath(new URL("../public/logo192.png", import.meta.url));
+const HEIC = process.env.E2E_HEIC_FILE;
+mkdirSync("shots", { recursive: true });
 async function launch() {
   if (process.env.CHROME_PATH)
     return puppeteer.launch({ executablePath: process.env.CHROME_PATH, headless: true });
@@ -34,11 +35,11 @@ page.on("console", (m) => {
 page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
 page.on("requestfailed", (r) => {
   if (!r.url().includes("youtube"))
-    problems.push(`requestfailed: ${r.url()} ${r.failure()?.errorText}`);
+    problems.push(`requestfailed: ${new URL(r.url()).pathname} ${r.failure()?.errorText}`);
 });
 page.on("response", (r) => {
   if (r.status() >= 400 && !r.url().includes("youtube"))
-    problems.push(`HTTP ${r.status()} ${r.url()}`);
+    problems.push(`HTTP ${r.status()} ${new URL(r.url()).pathname}`);
 });
 const step = async (name, fn) => {
   try {
@@ -53,13 +54,38 @@ const step = async (name, fn) => {
 };
 const text = () => page.evaluate(() => document.body.innerText);
 
-if (DB) psql(`UPDATE users SET language = 'en' WHERE email = '${EMAIL}'`);
 await step("landing renders", async () => {
   await page.goto(B + "/", { waitUntil: "networkidle0" });
   await page.waitForSelector("h1");
   const h1 = await page.$eval("h1", (e) => e.textContent);
   if (!/karaoke|カラオケ/i.test(h1)) throw new Error("h1: " + h1);
   await page.screenshot({ path: "shots/1-landing.png" });
+});
+await step("synthetic registration and starter library", async () => {
+  await page.evaluate(
+    async (email, password) => {
+      async function api(query, variables = {}) {
+        const response = await fetch("/graphql", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-MyUta-Client": "smoke" },
+          body: JSON.stringify({ query, variables }),
+        });
+        if ((await response.json()).errors) throw new Error("Fixture setup failed");
+      }
+      await api("mutation($in:RegisterInput!){register(input:$in){id}}", {
+        in: { email, password, name: "QA", language: "en" },
+      });
+      for (const machineType of ["DAM", "JOYSOUND", "KSTAGE"]) {
+        await api("mutation($s:SongRefInput!,$r:ReviewInput!){logReview(song:$s,review:$r){id}}", {
+          s: { song: { artistName: "YOASOBI", title: "Fixture " + machineType, genres: ["POP"] } },
+          r: { date: "2026-01-01", score: 88, machineType, issues: [] },
+        });
+      }
+      await api("mutation{logout}");
+    },
+    EMAIL,
+    PASSWORD,
+  );
 });
 await step("protected route redirects with ?next=", async () => {
   await page.goto(B + "/songs?x=1", { waitUntil: "networkidle0" });
@@ -107,11 +133,22 @@ await step("log a take with a new song", async () => {
     document.querySelector('[role="dialog"]').innerText.includes("Genres"),
   );
   const combos2 = await page.$$('[role="dialog"] button[role="combobox"]');
+  const emptyLabel = await combos2[2].evaluate((trigger) => trigger.textContent);
   await combos2[2].click(); // genres
-  await page.click("xpath/.//*[@cmdk-item][contains(., 'Pop')]");
+  await page.locator("xpath/.//*[@cmdk-item][contains(., 'Pop')]").click();
+  await page.waitForFunction(
+    (trigger, initial) => trigger.textContent !== initial,
+    {},
+    combos2[2],
+    emptyLabel,
+  );
   await page.keyboard.press("Escape");
   await page.type('[role="dialog"] input[type="number"][max="100"][step="0.001"]', "87.654");
-  await page.click("xpath/.//button[@role='radio'][contains(., 'K-STAGE')]");
+  await page.waitForSelector("[cmdk-item]", { hidden: true });
+  await page.locator("xpath/.//button[@role='radio'][contains(., 'K-STAGE')]").click();
+  await page.waitForFunction(() =>
+    document.querySelector('[role="radio"][aria-checked="true"]')?.textContent.includes("K-STAGE"),
+  );
   await page.click("xpath/.//button[@type='submit'][contains(., 'Save take')]");
   await page.waitForFunction(() => document.body.innerText.includes("Take saved"), {
     timeout: 8000,
@@ -186,10 +223,10 @@ await step("Android share target: shared photo opens Log a take with it attached
   const url = await page.evaluate(() => location.pathname + location.search);
   if (url !== "/reviews") throw new Error("url not cleaned: " + url);
   const dialog = await page.$eval('[role="dialog"]', (d) => d.innerText);
-  // This test server has no Anthropic key, so the dialog says reading is disabled; with a key it says "Photo received from Share".
+  // This test server has no Anthropic key, so the dialog says reading is disabled; with a key it says "Check the shared photo".
   if (
     !dialog.includes("Log a take") ||
-    !/Photo received from Share|not enabled on this server/.test(dialog)
+    !/Check the shared photo|not enabled on this server/.test(dialog)
   )
     throw new Error("dialog: " + dialog.slice(0, 300));
   const cached = await page.evaluate(
@@ -242,29 +279,35 @@ if (HEIC)
     await page.keyboard.press("Escape");
     await page.click("xpath/.//button[contains(., 'Discard')]");
   });
-if (DB)
-  await step("session expiry shows the re-login dialog and keeps the page", async () => {
-    await page.goto(B + "/reviews", { waitUntil: "networkidle0" });
-    psql("DELETE FROM sessions");
-    await new Promise((r) => setTimeout(r, 11000)); // server-side session cache is 10 s
-    await page.click("xpath/.//button[contains(., 'Log a take')]");
-    await page.waitForSelector('[role="dialog"]');
-    await page.click('[role="dialog"] button[role="combobox"]'); // artist search -> request -> session expired
-    await page.waitForFunction(() => document.body.innerText.includes("Your session has ended"), {
-      timeout: 8000,
+await step("session expiry shows the re-login dialog and keeps the page", async () => {
+  await page.goto(B + "/reviews", { waitUntil: "networkidle0" });
+  // Revoke only this test browser's session. The React page stays mounted.
+  await page.evaluate(async () => {
+    const r = await fetch("/graphql", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-MyUta-Client": "smoke" },
+      body: JSON.stringify({ query: "mutation{logout}" }),
     });
-    const email = await page.$eval("#login-email", (e) => e.value);
-    if (email !== EMAIL) throw new Error("e-mail not prefilled: " + email);
-    const focused = await page.evaluate(() => document.activeElement?.id);
-    if (focused !== "login-password") throw new Error("focus on " + focused);
-    if (!page.url().endsWith("/reviews")) throw new Error("navigated away: " + page.url());
-    await page.screenshot({ path: "shots/7-reauth.png" });
-    await page.keyboard.type(PASSWORD);
-    await page.click("xpath/.//button[@type='submit'][contains(., 'Sign in')]");
-    await page.waitForFunction(() => !document.body.innerText.includes("Your session has ended"), {
-      timeout: 8000,
-    });
+    if (!(await r.json()).data?.logout) throw new Error("Fixture logout failed");
   });
+  await page.click("xpath/.//button[contains(., 'Log a take')]");
+  await page.waitForSelector('[role="dialog"]');
+  await page.click('[role="dialog"] button[role="combobox"]'); // artist search -> request -> session expired
+  await page.waitForFunction(() => document.body.innerText.includes("Your session has ended"), {
+    timeout: 8000,
+  });
+  const email = await page.$eval("#login-email", (e) => e.value);
+  if (email !== EMAIL) throw new Error("e-mail not prefilled: " + email);
+  const focused = await page.evaluate(() => document.activeElement?.id);
+  if (focused !== "login-password") throw new Error("focus on " + focused);
+  if (!page.url().endsWith("/reviews")) throw new Error("navigated away: " + page.url());
+  await page.screenshot({ path: "shots/7-reauth.png" });
+  await page.keyboard.type(PASSWORD);
+  await page.click("xpath/.//button[@type='submit'][contains(., 'Sign in')]");
+  await page.waitForFunction(() => !document.body.innerText.includes("Your session has ended"), {
+    timeout: 8000,
+  });
+});
 await step("mobile: closed drawer is inert, opens with the menu button", async () => {
   await page.setViewport({ width: 390, height: 844, isMobile: true });
   await page.goto(B + "/dashboard", { waitUntil: "networkidle0" });

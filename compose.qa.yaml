@@ -1,0 +1,26 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: qa
+      POSTGRES_DB: rehearsal
+      POSTGRES_PASSWORD: ${QA_DB:?}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "qa", "-d", "rehearsal"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+    tmpfs:
+      - /var/lib/postgresql/data
+    ports: ["127.0.0.1:55471:5432"]
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgres://qa:${QA_DB:?}@db:5432/rehearsal?sslmode=disable
+      JWT_SECRET: ${QA_KEY:?}
+      APP_ENV: development
+      CORS_ORIGINS: http://127.0.0.1:3197
+      FRONTEND_URL: http://127.0.0.1:3197
+  web:
+    build: ./frontend
+    ports: ["127.0.0.1:3197:8080"]

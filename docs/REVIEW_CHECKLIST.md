@@ -121,7 +121,7 @@ PNG and HEIC photos, session expiry dialog, mobile menu, public 404).
 - [x] B-03.4 Result order preserved
 - [x] B-03.5 Durations with days / live handled
 - [x] B-04.1 Auth middleware only on API routes
-- [x] B-04.2 Short session cache
+- [x] B-04.2 Superseded by per-request session lookup for immediate cross-instance revocation
 - [x] B-05.1 Create vs update song are separate operations
 - [x] B-05.2 Existing-song lookup in SQL with normalised title
 - [x] B-05.3 Empty artists kept (visible), no silent deletes

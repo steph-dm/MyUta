@@ -97,3 +97,7 @@ then redeploy the 1.x commit.
 
 **No users yet?** Instead of converting, start from an empty schema
 (`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`) and deploy; migrations 001–005 build it.
+
+## Optional Google deployment
+
+Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET only in backend secrets. Use an exact HTTPS FRONTEND_URL and matching CORS_ORIGINS. The public nginx service forwards /api/auth/google and its callback to the private backend. Exclude this path from edge logging, query capture and caching. Check origin, proxy trust and Google-only recovery before changing availability. See [provider steps](GOOGLE_SIGN_IN.md) and [migration and rollback](upgrades.md). There is no separate Railway manifest in this checkout.

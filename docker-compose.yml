@@ -12,6 +12,8 @@ services:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432" # local tools only (make dev-backend, tests)
     volumes:
       - pgdata:/var/lib/postgresql/data
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -30,6 +32,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (openssl rand -base64 48)}
       PORT: "4000"
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12,192.168.0.0/16,10.0.0.0/8,fc00::/7}
       RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
@@ -44,6 +48,11 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
     # no "ports": reachable only through the frontend proxy
     read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
     tmpfs:
       - /tmp
 
@@ -65,10 +74,15 @@ services:
     ports:
       - "${FRONTEND_PORT:-3000}:8080"
     read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
     tmpfs:
       - /tmp
+      - /var/cache/nginx:uid=101,gid=101
       - /etc/nginx/conf.d:uid=101,gid=101
-      - /etc/nginx/snippets:uid=101,gid=101
 
 volumes:
   pgdata:
