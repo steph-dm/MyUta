@@ -1,9 +1,7 @@
 /* Small shared components used across pages. */
-import { Component, type ErrorInfo, type ReactNode, useState } from "react";
-import { useTranslation, withTranslation, type WithTranslation } from "react-i18next";
-import type { LucideIcon } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
-  AlertTriangle,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -18,7 +16,6 @@ import {
 import type { Genre, Issue, MachineType } from "@/gql/graphql";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   Command,
   CommandEmpty,
@@ -28,7 +25,6 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Skeleton } from "@/components/ui/skeleton";
 import { GENRES, ISSUES, genreColor, issueColor } from "@/lib/constants";
 import { BAND_BADGE, MACHINES, MACHINE_TYPES, scoreBand } from "@/lib/machines";
 import { cn, PAGE_SIZES } from "@/lib/utils";
@@ -36,118 +32,14 @@ import { usePlayer } from "@/contexts/PlayerContext";
 import { intlLocale } from "@/i18n";
 import { videoId } from "@/lib/youtube";
 
-// --- states ---------------------------------------------------------------------------------
-
-export function EmptyState({
-  icon: Icon,
-  title,
-  description,
-  action,
-}: {
-  icon: LucideIcon;
-  title: string;
-  description?: string;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col items-center justify-center py-12 text-center">
-      <Icon className="h-12 w-12 text-muted-foreground/40 mb-4" aria-hidden="true" />
-      <h3 className="text-lg font-medium mb-1">{title}</h3>
-      {description && <p className="text-sm text-muted-foreground max-w-sm">{description}</p>}
-      {action && <div className="mt-4">{action}</div>}
-    </div>
-  );
-}
-
-/** Error message with a retry button. */
-export function ErrorState({ onRetry, message }: { onRetry?: () => void; message?: string }) {
-  const { t } = useTranslation();
-  return (
-    <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
-      <AlertTriangle className="h-8 w-8 text-destructive" aria-hidden="true" />
-      <p className="text-sm text-muted-foreground">{message ?? t("errors.loadFailed")}</p>
-      {onRetry && (
-        <Button variant="outline" size="sm" onClick={onRetry}>
-          {t("actions.retry")}
-        </Button>
-      )}
-    </div>
-  );
-}
-
-export function PageSkeleton() {
-  return (
-    <div className="space-y-6" aria-busy="true">
-      <Card>
-        <CardHeader className="space-y-3">
-          <Skeleton className="h-7 w-1/3" />
-          <Skeleton className="h-4 w-1/4" />
-        </CardHeader>
-      </Card>
-      <Card>
-        <CardContent className="space-y-3 pt-6">
-          {Array.from({ length: 5 }, (_, i) => (
-            <Skeleton key={i} className="h-10 w-full" />
-          ))}
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
-
-export function ListSkeleton({ rows = 5 }: { rows?: number }) {
-  return (
-    <div className="space-y-2" aria-busy="true">
-      {Array.from({ length: rows }, (_, i) => (
-        <Skeleton key={i} className="h-10 w-full" />
-      ))}
-    </div>
-  );
-}
-
-// --- error boundary ---------------------------------------------------------------------------
-
-interface BoundaryProps extends WithTranslation {
-  children: ReactNode;
-  compact?: boolean;
-}
-
-class Boundary extends Component<BoundaryProps, { error: Error | null }> {
-  state = { error: null as Error | null };
-  static getDerivedStateFromError(error: Error) {
-    return { error };
-  }
-  componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error("ErrorBoundary caught:", error, info.componentStack);
-  }
-  render() {
-    const { t, compact, children } = this.props;
-    if (!this.state.error) return children;
-    return (
-      <div
-        role="alert"
-        className={cn(
-          "flex items-center gap-3 text-center",
-          compact
-            ? "rounded-lg border border-destructive/20 bg-destructive/5 p-4"
-            : "flex-col justify-center py-16",
-        )}
-      >
-        <AlertTriangle
-          className={compact ? "h-5 w-5 text-destructive" : "h-12 w-12 text-destructive"}
-          aria-hidden="true"
-        />
-        <p className="text-sm text-muted-foreground">{t("common:errors.unexpected")}</p>
-        <Button variant="outline" size="sm" onClick={() => this.setState({ error: null })}>
-          {t("common:actions.retry")}
-        </Button>
-      </div>
-    );
-  }
-}
-
-/** Translations come from the hook HOC, so they follow language changes. */
-export const ErrorBoundary = withTranslation()(Boundary);
+export {
+  EmptyState,
+  ErrorBoundary,
+  ErrorState,
+  FieldError,
+  ListSkeleton,
+  PageSkeleton,
+} from "./chrome";
 
 // --- badges --------------------------------------------------------------------------------------
 
@@ -249,6 +141,7 @@ export function MultiPicker<T extends string>(p: MultiPickerProps<T>) {
             type="button"
             variant="outline"
             role="combobox"
+            aria-label={p.id ? undefined : p.placeholder}
             aria-expanded={open}
             aria-invalid={p.invalid || undefined}
             aria-describedby={p.describedBy}
@@ -366,10 +259,11 @@ export function MachinePicker({
       id={id}
       role="radiogroup"
       aria-label={label}
-      className="grid grid-cols-2 sm:grid-cols-4 gap-2"
+      className={cn("grid gap-2", allowNone ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3")}
     >
-      {options.map((m) => {
+      {options.map((m, idx) => {
         const selected = value === m;
+        const focusable = selected || (!options.includes(value) && idx === 0);
         return (
           <Button
             key={m ?? "none"}
@@ -378,7 +272,16 @@ export function MachinePicker({
             aria-checked={selected}
             size="sm"
             variant={selected ? "default" : "outline"}
-            className={cn(selected && m && MACHINES[m].button)}
+            className={cn("min-h-11 px-1 text-xs sm:text-sm", selected && m && MACHINES[m].button)}
+            tabIndex={focusable ? 0 : -1}
+            onKeyDown={(e) => {
+              if (!["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp"].includes(e.key)) return;
+              e.preventDefault();
+              const delta = ["ArrowRight", "ArrowDown"].includes(e.key) ? 1 : -1;
+              const i = (options.indexOf(m) + delta + options.length) % options.length;
+              onChange(options[i]!);
+              (e.currentTarget.parentElement?.children[i] as HTMLElement)?.focus();
+            }}
             onClick={() => onChange(m)}
           >
             {m ? MACHINES[m].label : noneLabel}
@@ -399,11 +302,13 @@ export function MachineSection({
   type,
   count,
   countLabel,
+  headingAs: Heading = "h3",
   children,
 }: {
   type: MachineType;
   count: number;
   countLabel: string;
+  headingAs?: "h2" | "h3";
   children: ReactNode;
 }) {
   const [userCollapsed, setUserCollapsed] = useState<boolean | null>(null);
@@ -411,7 +316,7 @@ export function MachineSection({
   const regionId = `machine-section-${type}`;
   return (
     <section className={cn("border rounded-lg", MACHINES[type].border)}>
-      <h3>
+      <Heading>
         <button
           type="button"
           onClick={() => setUserCollapsed(!collapsed)}
@@ -430,7 +335,7 @@ export function MachineSection({
           <MachineBadge type={type} className="text-sm px-3 py-1" />
           <span className="text-sm text-muted-foreground">{countLabel}</span>
         </button>
-      </h3>
+      </Heading>
       {!collapsed && (
         <div id={regionId} className="px-4 pb-4 pt-3">
           {children}
@@ -574,14 +479,5 @@ export function PlayButton({
         <Play className="h-4 w-4" aria-hidden="true" />
       )}
     </Button>
-  );
-}
-
-export function FieldError({ id, message }: { id: string; message?: string }) {
-  if (!message) return null;
-  return (
-    <p id={id} className="text-sm text-destructive" role="alert">
-      {message}
-    </p>
   );
 }

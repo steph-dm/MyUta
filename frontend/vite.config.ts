@@ -12,6 +12,16 @@ export default defineConfig(({ mode }) => ({
   server: {
     port: 3000,
     proxy: {
+      "/api/auth/google": {
+        target: "http://localhost:4000",
+        changeOrigin: true,
+        configure(proxy) {
+          // Vite's error handler otherwise includes the full callback query in its log.
+          proxy.prependListener("error", (_error, req) => {
+            req.url = "/api/auth/google";
+          });
+        },
+      },
       "/graphql": { target: "http://localhost:4000", changeOrigin: true },
       "/export": { target: "http://localhost:4000", changeOrigin: true },
     },

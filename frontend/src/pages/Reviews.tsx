@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useQuery } from "@apollo/client";
@@ -9,13 +9,19 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { MachineSection } from "@/components/shared";
 import ReviewsTable from "@/components/reviews/ReviewsTable";
-import LogReviewDialog from "@/components/reviews/LogReviewDialog";
 import { MACHINES, MACHINE_TYPES } from "@/lib/machines";
 import { shareProblem, takeSharedImage } from "@/lib/shareTarget";
+
+const LogReviewDialog = lazy(() => import("@/components/reviews/LogReviewDialog"));
 
 export default function Reviews() {
   const { t } = useTranslation("reviews");
   const [logOpen, setLogOpen] = useState(false);
+  const [logMounted, setLogMounted] = useState(false);
+  const openLog = () => {
+    setLogMounted(true);
+    setLogOpen(true);
+  };
   const [sharedImage, setSharedImage] = useState<File | null>(null);
   const [params, setParams] = useSearchParams();
   const shareParam = params.get("share");
@@ -48,6 +54,7 @@ export default function Reviews() {
           return;
         }
         setSharedImage(file);
+        setLogMounted(true);
         setLogOpen(true);
       })
       .catch(() => toast.error(t("share.error")))
@@ -68,7 +75,7 @@ export default function Reviews() {
             {total !== undefined ? t("count", { count: total }) : t("description")}
           </CardDescription>
         </div>
-        <Button onClick={() => setLogOpen(true)} className="gap-2">
+        <Button onClick={openLog} className="gap-2">
           <Plus className="h-4 w-4" aria-hidden="true" />
           {t("add")}
         </Button>
@@ -82,6 +89,7 @@ export default function Reviews() {
               type={m}
               count={count}
               countLabel={count ? t("count", { count }) : t("none")}
+              headingAs="h2"
             >
               <ReviewsTable
                 filter={{ machineType: m }}
@@ -91,14 +99,18 @@ export default function Reviews() {
           );
         })}
       </CardContent>
-      <LogReviewDialog
-        open={logOpen}
-        onOpenChange={(o) => {
-          setLogOpen(o);
-          if (!o) setSharedImage(null);
-        }}
-        initialImage={sharedImage}
-      />
+      {logMounted && (
+        <Suspense fallback={null}>
+          <LogReviewDialog
+            open={logOpen}
+            onOpenChange={(o) => {
+              setLogOpen(o);
+              if (!o) setSharedImage(null);
+            }}
+            initialImage={sharedImage}
+          />
+        </Suspense>
+      )}
     </Card>
   );
 }

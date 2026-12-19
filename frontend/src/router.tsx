@@ -1,10 +1,10 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { createBrowserRouter, Outlet } from "react-router-dom";
-import AppLayout from "@/components/layout/AppLayout";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
-import { PageSkeleton } from "@/components/shared";
+import { PageSkeleton } from "@/components/shared/chrome";
 import { pages } from "@/router-preload";
 
+const AppLayout = lazy(() => import("@/components/layout/AppLayout"));
 const Landing = lazy(pages.landing);
 const Login = lazy(pages.login);
 const Register = lazy(pages.register);
@@ -32,7 +32,9 @@ export const router = createBrowserRouter([
   {
     element: (
       <ProtectedRoute>
-        <AppLayout />
+        <Suspense fallback={<PageSkeleton />}>
+          <AppLayout />
+        </Suspense>
       </ProtectedRoute>
     ),
     children: [

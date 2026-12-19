@@ -1,0 +1,127 @@
+/* Lightweight layout/state primitives kept free of heavy picker/chart dependencies. */
+import { Component, type ErrorInfo, type ReactNode } from "react";
+import { useTranslation, withTranslation, type WithTranslation } from "react-i18next";
+import type { LucideIcon } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+
+export function EmptyState({
+  icon: Icon,
+  title,
+  description,
+  action,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center py-12 text-center">
+      <Icon className="h-12 w-12 text-muted-foreground/40 mb-4" aria-hidden="true" />
+      <h3 className="text-lg font-medium mb-1">{title}</h3>
+      {description && <p className="text-sm text-muted-foreground max-w-sm">{description}</p>}
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+
+/** Error message with a retry button. */
+export function ErrorState({ onRetry, message }: { onRetry?: () => void; message?: string }) {
+  const { t } = useTranslation();
+  return (
+    <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
+      <AlertTriangle className="h-8 w-8 text-destructive" aria-hidden="true" />
+      <p className="text-sm text-muted-foreground">{message ?? t("errors.loadFailed")}</p>
+      {onRetry && (
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          {t("actions.retry")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+export function PageSkeleton() {
+  return (
+    <div className="space-y-6" aria-busy="true">
+      <Card>
+        <CardHeader className="space-y-3">
+          <Skeleton className="h-7 w-1/3" />
+          <Skeleton className="h-4 w-1/4" />
+        </CardHeader>
+      </Card>
+      <Card>
+        <CardContent className="space-y-3 pt-6">
+          {Array.from({ length: 5 }, (_, i) => (
+            <Skeleton key={i} className="h-10 w-full" />
+          ))}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+export function ListSkeleton({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className="space-y-2" aria-busy="true">
+      {Array.from({ length: rows }, (_, i) => (
+        <Skeleton key={i} className="h-10 w-full" />
+      ))}
+    </div>
+  );
+}
+
+interface BoundaryProps extends WithTranslation {
+  children: ReactNode;
+  compact?: boolean;
+}
+
+class Boundary extends Component<BoundaryProps, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("ErrorBoundary caught:", error, info.componentStack);
+  }
+  render() {
+    const { t, compact, children } = this.props;
+    if (!this.state.error) return children;
+    return (
+      <div
+        role="alert"
+        className={cn(
+          "flex items-center gap-3 text-center",
+          compact
+            ? "rounded-lg border border-destructive/20 bg-destructive/5 p-4"
+            : "flex-col justify-center py-16",
+        )}
+      >
+        <AlertTriangle
+          className={compact ? "h-5 w-5 text-destructive" : "h-12 w-12 text-destructive"}
+          aria-hidden="true"
+        />
+        <p className="text-sm text-muted-foreground">{t("common:errors.unexpected")}</p>
+        <Button variant="outline" size="sm" onClick={() => this.setState({ error: null })}>
+          {t("common:actions.retry")}
+        </Button>
+      </div>
+    );
+  }
+}
+
+/** Translations come from the hook HOC, so they follow language changes. */
+export const ErrorBoundary = withTranslation()(Boundary);
+
+export function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} className="text-sm text-destructive" role="alert">
+      {message}
+    </p>
+  );
+}

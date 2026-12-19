@@ -96,7 +96,7 @@ func New(store storage.Store, userID string) *Loaders {
 	}
 }
 
-const wait = 2 * time.Millisecond
+const wait = time.Millisecond
 
 // byID loads single objects; a missing id yields storage.ErrNotFound.
 func byID[V any](fetch func(context.Context, []string) ([]V, error), key func(V) string) *dataloader.Loader[string, V] {

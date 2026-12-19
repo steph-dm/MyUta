@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@apollo/client";
 import { useTranslation } from "react-i18next";
@@ -8,22 +8,32 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ErrorState, MachineBadge, MachineSection, PageSkeleton } from "@/components/shared";
 import ReviewsTable from "@/components/reviews/ReviewsTable";
-import LogReviewDialog from "@/components/reviews/LogReviewDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { issueColor } from "@/lib/constants";
 import { MACHINES, MACHINE_TYPES } from "@/lib/machines";
 import { cn } from "@/lib/utils";
 
+const LogReviewDialog = lazy(() => import("@/components/reviews/LogReviewDialog"));
+
 export default function Dashboard() {
   const { t } = useTranslation("dashboard");
   const { user } = useAuth();
   const [logOpen, setLogOpen] = useState(false);
+  const [logMounted, setLogMounted] = useState(false);
+  const openLog = () => {
+    setLogMounted(true);
+    setLogOpen(true);
+  };
   const { data, loading, error, refetch } = useQuery(DASHBOARD);
 
   if (loading && !data) return <PageSkeleton />;
   if (error && !data) return <ErrorState onRetry={() => void refetch()} />;
   const stats = data!.dashboardStats;
-  const logDialog = <LogReviewDialog open={logOpen} onOpenChange={setLogOpen} />;
+  const logDialog = logMounted ? (
+    <Suspense fallback={null}>
+      <LogReviewDialog open={logOpen} onOpenChange={setLogOpen} />
+    </Suspense>
+  ) : null;
 
   if (stats.totalReviews === 0) {
     return (
@@ -32,7 +42,7 @@ export default function Dashboard() {
           <Mic2 className="h-16 w-16 text-muted-foreground/30 mb-4" aria-hidden="true" />
           <h1 className="text-xl font-semibold mb-2">{t("welcome", { name: user?.name ?? "" })}</h1>
           <p className="text-muted-foreground mb-6 max-w-md">{t("startReviewing")}</p>
-          <Button onClick={() => setLogOpen(true)} className="gap-2">
+          <Button onClick={openLog} className="gap-2">
             <Plus className="h-4 w-4" aria-hidden="true" />
             {t("reviews:add")}
           </Button>
@@ -53,37 +63,37 @@ export default function Dashboard() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">{t("common:nav.dashboard")}</h1>
-        <Button onClick={() => setLogOpen(true)} className="gap-2">
+        <Button onClick={openLog} className="gap-2">
           <Plus className="h-4 w-4" aria-hidden="true" />
           {t("reviews:add")}
         </Button>
       </div>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <Card>
-          <CardHeader className="pb-2">
+          <CardHeader className="p-3 pb-1 sm:p-5 sm:pb-2">
             <CardDescription>{t("stats.totalReviews")}</CardDescription>
             <CardTitle className="text-2xl tabular-nums">{stats.totalReviews}</CardTitle>
           </CardHeader>
-          <CardContent className="pt-0 text-xs text-muted-foreground">
+          <CardContent className="p-3 pt-0 sm:p-5 sm:pt-0 text-xs text-muted-foreground">
             {t("stats.library", { songs: stats.totalSongs, artists: stats.totalArtists })}
           </CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2">
+          <CardHeader className="p-3 pb-1 sm:p-5 sm:pb-2">
             <CardDescription className="flex items-center gap-1">
               <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" /> {t("sessions.title")}
             </CardDescription>
             <CardTitle className="text-2xl tabular-nums">{stats.sessionsLast30Days}</CardTitle>
           </CardHeader>
-          <CardContent className="pt-0">
+          <CardContent className="p-3 pt-0 sm:p-5 sm:pt-0">
             <p
               className={cn(
                 "text-xs",
                 stats.sessionsPrev30Days > 0 &&
                   (diff > 0
-                    ? "text-green-600"
+                    ? "text-green-800 dark:text-green-300"
                     : diff < 0
-                      ? "text-red-600"
+                      ? "text-red-800 dark:text-red-300"
                       : "text-muted-foreground"),
                 stats.sessionsPrev30Days === 0 && "text-muted-foreground",
               )}
@@ -99,27 +109,34 @@ export default function Dashboard() {
             </p>
           </CardContent>
         </Card>
-        {stats.machineStats.map((m) => (
-          <Card key={m.machineType}>
-            <CardHeader className="pb-2">
-              <CardDescription className="flex items-center gap-1 flex-wrap">
-                {t("stats.average")}{" "}
-                <MachineBadge type={m.machineType} className="text-xs px-2 py-0" />
-              </CardDescription>
-              <CardTitle className="text-2xl tabular-nums">{m.averageScore.toFixed(3)}</CardTitle>
-            </CardHeader>
-            <CardContent className="pt-0 text-xs text-muted-foreground">
-              {t("stats.best", { score: m.bestScore.toFixed(3) })}
-            </CardContent>
-          </Card>
-        ))}
       </div>
+      <Card className="divide-y px-3 sm:px-5">
+        {stats.machineStats.map((m) => (
+          <div key={m.machineType} className="flex items-center justify-between gap-2 py-3">
+            <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-3">
+              <MachineBadge type={m.machineType} className="text-xs px-2 py-0" />
+              <span className="text-xs text-muted-foreground">
+                {t("reviews:count", { count: m.reviewCount })}
+              </span>
+            </div>
+            <div className="flex flex-col items-end gap-1 sm:flex-row sm:items-baseline sm:gap-5 tabular-nums">
+              <span className="text-xs text-muted-foreground">
+                {t("stats.average")}{" "}
+                <strong className="text-lg text-foreground">{m.averageScore.toFixed(3)}</strong>
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {t("stats.best", { score: m.bestScore.toFixed(3) })}
+              </span>
+            </div>
+          </div>
+        ))}
+      </Card>
 
       {stats.mostPracticed && stats.mostPracticed.count > 1 && (
         <Card>
-          <CardContent className="flex items-center gap-3 py-3 text-sm">
+          <CardContent className="flex flex-wrap items-center gap-2 p-3 text-sm">
             <Mic2 className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
-            <span className="text-muted-foreground">{t("mostPracticed")}:</span>
+            <span className="text-muted-foreground shrink-0">{t("mostPracticed")}:</span>
             <Link
               to={`/songs/${stats.mostPracticed.songId}`}
               className="font-medium hover:underline"
