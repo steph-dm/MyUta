@@ -63,7 +63,7 @@ try {
  }
  if($Action -eq 'stop'){Invoke-Stack down;return}
  if($Action -in 'test','browser','race','refresh'){
-  $env:QA_DB=(docker inspect --format '{{json .Config.Env}}' "$Project-db-1" | ConvertFrom-Json | Where-Object {$_ -like 'POSTGRES_PASSWORD=*'}).Substring(18)
+  $env:QA_DB=([string](docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$Project-db-1" | Where-Object {$_ -like 'POSTGRES_PASSWORD=*'} | Select-Object -First 1)) -replace '^POSTGRES_PASSWORD=',''
   if($env:QA_DB -notmatch '^[a-f0-9]{32}$'){throw "Invalid disposable credential"}
   if($Action -eq 'refresh'){Invoke-Stack up -d --build backend web;return}
   $env:TEST_DATABASE_URL="postgres://qa:$env:QA_DB@127.0.0.1:55471/postgres?sslmode=disable"
@@ -92,4 +92,4 @@ try {
   if((Invoke-Sql "select count(*) from users") -ne '0'){throw "Already populated"}
   Get-Content -Raw -Encoding utf8 backend/seed_test_data.sql | docker exec -i "$Project-db-1" psql -Xq -v ON_ERROR_STOP=1 -U qa -d rehearsal
  }
-}finally{Remove-Item -LiteralPath $empty.FullName}
+}finally{Set-Location -LiteralPath $PSScriptRoot;Remove-Item -LiteralPath $empty.FullName}
