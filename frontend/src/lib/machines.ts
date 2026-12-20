@@ -28,33 +28,39 @@ export const MACHINES: Record<MachineType, MachineMeta> = {
     label: "DAM",
     short: "DAM",
     kind: "venue",
-    badge: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-    button: "bg-blue-700 text-white hover:bg-blue-800",
-    border: "border-blue-200 dark:border-blue-800",
-    accent: "text-blue-600 dark:text-blue-400",
-    hex: "#2563eb",
+    badge:
+      "bg-[#eef0fd] text-[#434eb3] border-[#c5cbf8] dark:bg-[#5e6ad2]/15 dark:text-[#9da7ff] dark:border-[#828fff]/35",
+    button:
+      "bg-[#4f5bc2] text-white border-[#4f5bc2] hover:bg-[#434eb3] dark:bg-[#5e6ad2] dark:border-[#5e6ad2] dark:text-white dark:hover:bg-[#535fc7]",
+    border: "border-[#cfd4f7] dark:border-[#5e6ad2]/30",
+    accent: "text-[#434eb3] dark:text-[#828fff]",
+    hex: "#6e7bf2",
     bands: [90, 80, 70],
   },
   JOYSOUND: {
     label: "JOYSOUND",
     short: "JOY",
     kind: "venue",
-    badge: "bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-200",
-    button: "bg-rose-700 text-white hover:bg-rose-800",
-    border: "border-rose-200 dark:border-rose-800",
-    accent: "text-rose-600 dark:text-rose-400",
-    hex: "#e11d48",
+    badge:
+      "bg-[#fef4ea] text-[#9a4e13] border-[#f4cca3] dark:bg-[#e5995c]/15 dark:text-[#f0ae76] dark:border-[#e5995c]/35",
+    button:
+      "bg-[#9a4e13] text-white border-[#9a4e13] hover:bg-[#82400f] dark:bg-[#a85517] dark:border-[#a85517] dark:text-white dark:hover:bg-[#914812]",
+    border: "border-[#f4cca3] dark:border-[#e5995c]/30",
+    accent: "text-[#9a4e13] dark:text-[#e5995c]",
+    hex: "#e5995c",
     bands: [90, 80, 70],
   },
   KSTAGE: {
     label: "K-STAGE",
     short: "K-ST",
     kind: "home",
-    badge: "bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200",
-    button: "bg-teal-700 text-white hover:bg-teal-800",
-    border: "border-teal-200 dark:border-teal-800",
-    accent: "text-teal-600 dark:text-teal-400",
-    hex: "#0d9488",
+    badge:
+      "bg-[#ecfdf3] text-[#166534] border-[#a7e8c3] dark:bg-[#27a644]/15 dark:text-[#4cc38a] dark:border-[#27a644]/35",
+    button:
+      "bg-[#166534] text-white border-[#166534] hover:bg-[#14532d] dark:bg-[#1e8036] dark:border-[#1e8036] dark:text-white dark:hover:bg-[#196d2e]",
+    border: "border-[#b5ebc9] dark:border-[#27a644]/30",
+    accent: "text-[#166534] dark:text-[#4cc38a]",
+    hex: "#27a644",
     // K-STAGE accuracy percentages run lower than venue machine scores.
     bands: [85, 70, 55],
   },
@@ -73,17 +79,18 @@ export function scoreBand(score: number, machine: MachineType): ScoreBand {
 }
 
 export const BAND_HEX: Record<ScoreBand, string> = {
-  great: "#22c55e",
-  good: "#3b82f6",
-  ok: "#eab308",
-  low: "#ef4444",
+  great: "#27a644",
+  good: "#828fff",
+  ok: "#e5995c",
+  low: "#e55353",
 };
 
 export const BAND_BADGE: Record<ScoreBand, string> = {
-  great: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-  good: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-  ok: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200",
-  low: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
+  great:
+    "bg-[#ecfdf3] text-[#166534] border-[#a7e8c3] dark:bg-[#27a644]/15 dark:text-[#4cc38a] dark:border-[#27a644]/35",
+  good: "bg-[#eef0fd] text-[#434eb3] border-[#c5cbf8] dark:bg-[#5e6ad2]/15 dark:text-[#9da7ff] dark:border-[#828fff]/35",
+  ok: "bg-[#fef4ea] text-[#9a4e13] border-[#f4cca3] dark:bg-[#e5995c]/15 dark:text-[#f0ae76] dark:border-[#e5995c]/35",
+  low: "bg-[#fef2f2] text-[#b91c1c] border-[#fecaca] dark:bg-[#241215] dark:text-[#f27474] dark:border-[#e55353]/40",
 };
 
 /** Groups items by machine in registry order, largest group first, empty groups last. */

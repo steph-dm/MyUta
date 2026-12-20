@@ -6,8 +6,9 @@ module.exports = {
     container: { center: true, padding: "2rem", screens: { "2xl": "1400px" } },
     extend: {
       fontFamily: {
-        // Latin system fonts first, then Japanese fonts so kana/kanji use Japanese glyphs.
+        // Inter / Latin system sans first, then Japanese fonts so kana/kanji use Japanese glyphs.
         sans: [
+          "Inter",
           "system-ui",
           "-apple-system",
           "Segoe UI",
@@ -21,6 +22,15 @@ module.exports = {
           "Noto Sans JP",
           "sans-serif",
         ],
+        mono: [
+          "JetBrains Mono",
+          "Cascadia Mono",
+          "ui-monospace",
+          "SFMono-Regular",
+          "Menlo",
+          "Consolas",
+          "monospace",
+        ],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -28,6 +38,11 @@ module.exports = {
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
+        rail: "rgb(var(--k-rail-rgb) / <alpha-value>)",
+        raised: "rgb(var(--k-raised-rgb) / <alpha-value>)",
+        control: "rgb(var(--k-control-rgb) / <alpha-value>)",
+        surface4: "rgb(var(--k-surface-4-rgb) / <alpha-value>)",
+        dangerBg: "rgb(var(--k-danger-bg-rgb) / <alpha-value>)",
         primary: { DEFAULT: "hsl(var(--primary))", foreground: "hsl(var(--primary-foreground))" },
         secondary: {
           DEFAULT: "hsl(var(--secondary))",

@@ -28,7 +28,10 @@ import { errorMessage, fieldErrors } from "@/lib/errors";
 function FormError({ message }: { message?: string }) {
   if (!message) return null;
   return (
-    <div role="alert" className="text-sm text-destructive bg-destructive/10 p-3 rounded-md">
+    <div
+      role="alert"
+      className="rounded-md border border-[var(--k-danger-ring)] bg-[var(--k-danger-bg)] p-3 text-sm text-[var(--k-danger-light)]"
+    >
       {message}
     </div>
   );
@@ -161,11 +164,11 @@ export function EmailCard({
             {t("email.current")}: <strong className="break-all">{user.email}</strong>
           </span>
           {user.emailVerified ? (
-            <span className="inline-flex items-center gap-1 text-green-700 dark:text-green-400">
+            <span className="inline-flex items-center gap-1 text-[var(--k-known)]">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {t("email.verified")}
             </span>
           ) : (
-            <span className="text-amber-700 dark:text-amber-400">{t("email.unverified")}</span>
+            <span className="text-[var(--k-learn)]">{t("email.unverified")}</span>
           )}
           {!user.emailVerified && mailEnabled && (
             <Button
@@ -188,7 +191,7 @@ export function EmailCard({
         <form onSubmit={submit} className="space-y-4" noValidate>
           <FormError message={errors.form} />
           {sentTo && (
-            <p role="status" className="text-sm text-green-700 dark:text-green-400">
+            <p role="status" className="text-sm text-[var(--k-known)]">
               {t("email.sent", { email: sentTo })}
             </p>
           )}
@@ -420,10 +423,10 @@ export function DeleteAccountCard({
   };
 
   return (
-    <Card className="border-red-200 dark:border-red-900">
+    <Card className="border-[var(--k-danger-ring)] bg-dangerBg/70">
       <CardHeader>
-        <CardTitle className="text-lg text-red-600 dark:text-red-400 flex items-center gap-2">
-          <Trash2 className="h-5 w-5" aria-hidden="true" /> {t("delete.title")}
+        <CardTitle className="text-base text-[var(--k-danger-light)] flex items-center gap-2">
+          <Trash2 className="h-4 w-4" aria-hidden="true" /> {t("delete.title")}
         </CardTitle>
         <CardDescription>{t("delete.description")}</CardDescription>
       </CardHeader>

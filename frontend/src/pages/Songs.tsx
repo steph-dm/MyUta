@@ -1,7 +1,7 @@
-import { useDeferredValue, useState } from "react";
+import { lazy, Suspense, useDeferredValue, useState } from "react";
 import { useQuery } from "@apollo/client";
 import { useTranslation } from "react-i18next";
-import { Heart, Music, Search } from "lucide-react";
+import { Heart, Music, Plus, Search } from "lucide-react";
 import { SONGS } from "@/graphql/library";
 import type { Genre, SongSort, SongSummaryFragment } from "@/gql/graphql";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,8 @@ import SongCard from "@/components/songs/SongCard";
 import EditSongDialog from "@/components/songs/EditSongDialog";
 import { useFavorite } from "@/hooks/useFavorite";
 import { PAGE_SIZES } from "@/lib/utils";
+
+const LogReviewDialog = lazy(() => import("@/components/reviews/LogReviewDialog"));
 
 const SORTS: { value: SongSort; key: string }[] = [
   { value: "TITLE_ASC", key: "common:sort.aToZ" },
@@ -27,6 +29,12 @@ export default function Songs() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(PAGE_SIZES[2]);
   const [editing, setEditing] = useState<SongSummaryFragment | null>(null);
+  const [logOpen, setLogOpen] = useState(false);
+  const [logMounted, setLogMounted] = useState(false);
+  const openLog = () => {
+    setLogMounted(true);
+    setLogOpen(true);
+  };
   const deferred = useDeferredValue(search);
   const favorite = useFavorite();
   const { data, loading, error, refetch } = useQuery(SONGS, {
@@ -43,7 +51,13 @@ export default function Songs() {
   });
   const items = data?.songs.items ?? [];
   const total = data?.songs.totalCount ?? 0;
-  const filtered = !!(deferred || genres.length || favoritesOnly);
+  const filtered = !!(deferred.trim() || genres.length || favoritesOnly);
+  const clearFilters = () => {
+    setSearch("");
+    setGenres([]);
+    setFavoritesOnly(false);
+    setPage(1);
+  };
   const reset =
     <T,>(set: (v: T) => void) =>
     (v: T) => {
@@ -52,13 +66,23 @@ export default function Songs() {
     };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">{t("title")}</h1>
-        {data && <p className="text-sm text-muted-foreground">{t("catalog", { count: total })}</p>}
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-[-0.025em]">{t("title")}</h1>
+          {data && (
+            <p className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
+              {t("catalog", { count: total })}
+            </p>
+          )}
+        </div>
+        <Button onClick={openLog} className="gap-1.5">
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          {t("reviews:add")}
+        </Button>
       </div>
-      <div className="flex flex-col lg:flex-row gap-2">
-        <div className="relative flex-1">
+      <div className="flex flex-col lg:flex-row gap-2 rounded-lg border border-border bg-raised/60 p-2">
+        <div className="relative flex-1 min-w-0">
           <Search
             className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground"
             aria-hidden="true"
@@ -72,8 +96,8 @@ export default function Songs() {
             className="pl-8 h-9"
           />
         </div>
-        <div className="flex flex-wrap gap-2 items-start">
-          <div className="w-48">
+        <div className="flex flex-wrap gap-2 items-center">
+          <div className="w-full sm:w-48">
             <GenrePicker values={genres} onChange={reset(setGenres)} />
           </div>
           <Button
@@ -89,7 +113,7 @@ export default function Songs() {
           <label className="flex items-center gap-1 text-sm">
             <span className="sr-only">{t("common:sort.label")}</span>
             <select
-              className="h-9 rounded-md border bg-background px-2 text-sm"
+              className="obsidian-select h-9 px-2.5 text-sm"
               value={sort}
               onChange={(e) => reset(setSort)(e.target.value as SongSort)}
             >
@@ -100,6 +124,16 @@ export default function Songs() {
               ))}
             </select>
           </label>
+          {filtered && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-9 text-muted-foreground"
+              onClick={clearFilters}
+            >
+              {t("reviews:toolbar.clear")}
+            </Button>
+          )}
         </div>
       </div>
       {error && !data ? (
@@ -111,6 +145,18 @@ export default function Songs() {
           icon={Music}
           title={filtered ? t("common:empty.noResults") : t("empty.none")}
           description={filtered ? t("common:empty.noResultsDesc") : t("empty.noneDesc")}
+          action={
+            filtered ? (
+              <Button variant="outline" onClick={clearFilters}>
+                {t("reviews:toolbar.clear")}
+              </Button>
+            ) : (
+              <Button onClick={openLog} className="gap-1.5">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                {t("reviews:add")}
+              </Button>
+            )
+          }
         />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -127,6 +173,11 @@ export default function Songs() {
         onPageSize={reset(setPageSize)}
       />
       <EditSongDialog song={editing} onClose={() => setEditing(null)} />
+      {logMounted && (
+        <Suspense fallback={null}>
+          <LogReviewDialog open={logOpen} onOpenChange={setLogOpen} />
+        </Suspense>
+      )}
     </div>
   );
 }

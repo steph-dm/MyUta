@@ -38,7 +38,16 @@ export default function VerifyEmail() {
 
   return (
     <AuthShell title={t("verify.title")}>
-      <p role="status" className="text-sm">
+      <p
+        role={typeof state === "object" ? "alert" : "status"}
+        className={
+          state === "done"
+            ? "rounded-md border border-[var(--k-known-ring)] bg-[var(--k-known-tint)] p-3 text-sm text-[var(--k-known)]"
+            : typeof state === "object"
+              ? "rounded-md border border-[var(--k-danger-ring)] bg-[var(--k-danger-bg)] p-3 text-sm text-[var(--k-danger-light)]"
+              : "text-sm text-muted-foreground"
+        }
+      >
         {state === "working"
           ? t("verify.working")
           : state === "done"

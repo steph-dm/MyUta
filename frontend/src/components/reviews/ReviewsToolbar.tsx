@@ -13,9 +13,11 @@ const PRESETS: Exclude<DatePreset, null | "custom">[] = ["day", "week", "month",
 export default function ReviewsToolbar({
   state,
   total,
+  hideSong,
 }: {
   state: ReviewTableState;
   total: number | null;
+  hideSong?: boolean;
 }) {
   const { t } = useTranslation("reviews");
   const id = useId();
@@ -30,25 +32,35 @@ export default function ReviewsToolbar({
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-col lg:flex-row gap-2">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search
-            className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            aria-label={t("toolbar.search")}
-            placeholder={t("toolbar.search")}
-            value={state.search}
-            onChange={(e) => state.setSearch(e.target.value)}
-            className="pl-8 h-9"
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="w-48">
-            <GenrePicker values={state.genres} onChange={state.setGenres} />
+      <div
+        className={
+          hideSong
+            ? "flex flex-wrap items-center justify-end gap-2"
+            : "flex flex-col lg:flex-row gap-2 rounded-lg border border-border bg-raised/60 p-2"
+        }
+      >
+        {!hideSong && (
+          <div className="relative flex-1 min-w-0">
+            <Search
+              className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              aria-label={t("toolbar.search")}
+              placeholder={t("toolbar.search")}
+              value={state.search}
+              onChange={(e) => state.setSearch(e.target.value)}
+              className="pl-8 h-9"
+            />
           </div>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {!hideSong && (
+            <div className="w-full sm:w-48">
+              <GenrePicker values={state.genres} onChange={state.setGenres} />
+            </div>
+          )}
           <Popover>
             <PopoverTrigger asChild>
               <Button

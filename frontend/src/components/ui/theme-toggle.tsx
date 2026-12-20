@@ -15,20 +15,22 @@ export const ThemeToggle = () => {
       aria-checked={isDark}
       aria-label={t("actions.toggleTheme")}
       className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        isDark ? "bg-primary" : "bg-gray-300",
+        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        isDark
+          ? "border-[var(--k-primary-ring)] bg-[var(--k-primary)]"
+          : "border-[var(--k-border-control)] bg-[var(--k-raised)]",
       )}
     >
       <span
         className={cn(
-          "inline-flex h-5 w-5 items-center justify-center rounded-full bg-white shadow transition-transform",
-          isDark ? "translate-x-6" : "translate-x-0.5",
+          "inline-flex h-4 w-4 items-center justify-center rounded-full bg-white transition-transform",
+          isDark ? "translate-x-[22px]" : "translate-x-1",
         )}
       >
         {isDark ? (
-          <Moon className="h-3 w-3 text-primary" aria-hidden="true" />
+          <Moon className="h-2.5 w-2.5 text-[#5e6ad2]" aria-hidden="true" />
         ) : (
-          <Sun className="h-3 w-3 text-yellow-500" aria-hidden="true" />
+          <Sun className="h-2.5 w-2.5 text-[#9a4e13]" aria-hidden="true" />
         )}
       </span>
     </button>

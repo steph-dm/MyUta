@@ -159,5 +159,17 @@
   },
   "privacy": {
     "analytics": "このサイトはCookieを使わない解析でページ閲覧数と機能の利用回数を計測しています。曲名・名前・メールアドレスは送信されません。"
+  },
+  "command": {
+    "open": "クイックコマンド",
+    "placeholder": "ページ・曲・アーティスト・操作を検索…",
+    "navigation": "移動",
+    "actions": "操作",
+    "songs": "曲",
+    "artists": "アーティスト",
+    "logTake": "採点結果を記録",
+    "toggleTheme": "ダーク / ライト切替",
+    "switchLanguage": "言語を切り替え（{{lang}}）",
+    "searching": "検索中…"
   }
 }

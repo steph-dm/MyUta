@@ -130,7 +130,7 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
           <Button
             variant="outline"
             size="sm"
-            className="h-8 w-8 p-0 text-destructive"
+            className="h-8 w-8 p-0 text-[var(--k-danger-light)] hover:border-[var(--k-danger-ring)] hover:bg-[var(--k-danger-bg)]"
             onClick={() => setDeleting([r.id])}
             aria-label={t("table.delete")}
             title={t("table.delete")}
@@ -168,17 +168,17 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
   const meta = (r: ReviewWithSongFragment) => (
     <>
       {r.keyChange !== 0 && (
-        <span className="text-xs text-muted-foreground tabular-nums">
+        <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
           {t("fields.keyChange")} {r.keyChange > 0 ? `+${r.keyChange}` : r.keyChange}
         </span>
       )}
-      {r.variant && <span className="text-xs text-muted-foreground">{r.variant}</span>}
+      {r.variant && <span className="text-[11px] text-muted-foreground">{r.variant}</span>}
     </>
   );
 
   return (
     <div className="space-y-4">
-      <ReviewsToolbar state={state} total={total} />
+      <ReviewsToolbar state={state} total={total} hideSong={hideSong} />
       {!readOnly && state.selected.size > 0 && (
         <Button
           variant="destructive"
@@ -207,6 +207,7 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
                 <TableHead className="w-10">
                   <input
                     type="checkbox"
+                    className="h-4 w-4 accent-[var(--k-primary)]"
                     checked={allSelected}
                     onChange={() =>
                       state.setSelected(allSelected ? new Set() : new Set(items.map((r) => r.id)))
@@ -220,7 +221,7 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
               <TableHead>{t("table.score")}</TableHead>
               <TableHead>{t("table.issues")}</TableHead>
               <TableHead>{t("table.notes")}</TableHead>
-              <TableHead>{t("table.listen")}</TableHead>
+              {!hideSong && <TableHead>{t("table.listen")}</TableHead>}
               <TableHead>{t("table.actions")}</TableHead>
             </TableRow>
           </TableHeader>
@@ -231,6 +232,7 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
                   <TableCell>
                     <input
                       type="checkbox"
+                      className="h-4 w-4 accent-[var(--k-primary)]"
                       checked={state.selected.has(r.id)}
                       onChange={() => state.toggle(r.id)}
                       aria-label={t("table.select", {
@@ -240,7 +242,7 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
                     />
                   </TableCell>
                 )}
-                <TableCell className="whitespace-nowrap tabular-nums">
+                <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground">
                   {formatDay(r.date)}
                 </TableCell>
                 {!hideSong && (
@@ -277,15 +279,17 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
                   )}
                 </TableCell>
                 <TableCell>{notes(r)}</TableCell>
-                <TableCell>
-                  <PlayButton
-                    track={{
-                      url: r.song.youtubeUrl,
-                      title: r.song.title,
-                      artist: r.song.artist.name,
-                    }}
-                  />
-                </TableCell>
+                {!hideSong && (
+                  <TableCell>
+                    <PlayButton
+                      track={{
+                        url: r.song.youtubeUrl,
+                        title: r.song.title,
+                        artist: r.song.artist.name,
+                      }}
+                    />
+                  </TableCell>
+                )}
                 <TableCell>{actions(r)}</TableCell>
               </TableRow>
             ))}
@@ -296,14 +300,14 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
           {items.map((r) => (
             <li
               key={r.id}
-              className="rounded-lg border p-3 space-y-2"
+              className="rounded-lg border border-border bg-raised/50 p-3 space-y-2 data-[state=selected]:bg-[var(--k-primary-tint)] data-[state=selected]:border-[var(--k-primary-ring)]"
               data-state={state.selected.has(r.id) ? "selected" : undefined}
             >
               <div className="flex items-start gap-2">
                 {!readOnly && (
                   <input
                     type="checkbox"
-                    className="mt-1 h-5 w-5 shrink-0"
+                    className="mt-1 h-5 w-5 shrink-0 accent-[var(--k-primary)]"
                     checked={state.selected.has(r.id)}
                     onChange={() => state.toggle(r.id)}
                     aria-label={t("table.select", { song: r.song.title, date: formatDay(r.date) })}
@@ -314,7 +318,7 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
                     <>
                       <Link
                         to={`/songs/${r.song.id}`}
-                        className="font-medium hover:underline block truncate min-h-6 leading-6"
+                        className="font-medium hover:underline block line-clamp-2 break-words min-h-6 leading-snug"
                       >
                         {r.song.title}
                       </Link>
@@ -326,7 +330,7 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
                       </Link>
                     </>
                   )}
-                  <span className="block text-xs text-muted-foreground tabular-nums">
+                  <span className="block font-mono text-xs text-muted-foreground tabular-nums">
                     {formatDay(r.date)}
                     {!baseFilter?.machineType && (
                       <>
@@ -346,21 +350,25 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
                     </div>
                   )}
                 </div>
-                <ScoreBadge
-                  score={r.score}
-                  machine={r.machineType}
-                  personalBest={r.isPersonalBest}
-                />
+                <div className="shrink-0">
+                  <ScoreBadge
+                    score={r.score}
+                    machine={r.machineType}
+                    personalBest={r.isPersonalBest}
+                  />
+                </div>
               </div>
               <div className="flex items-center justify-end gap-1">
                 {r.notes && notes(r)}
-                <PlayButton
-                  track={{
-                    url: r.song.youtubeUrl,
-                    title: r.song.title,
-                    artist: r.song.artist.name,
-                  }}
-                />
+                {!hideSong && (
+                  <PlayButton
+                    track={{
+                      url: r.song.youtubeUrl,
+                      title: r.song.title,
+                      artist: r.song.artist.name,
+                    }}
+                  />
+                )}
                 {actions(r)}
               </div>
             </li>

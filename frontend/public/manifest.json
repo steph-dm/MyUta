@@ -20,14 +20,20 @@
       "src": "logo512.png",
       "type": "image/png",
       "sizes": "512x512",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "logo512-maskable.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
     }
   ],
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
-  "theme_color": "#fafafa",
-  "background_color": "#fafafa",
+  "theme_color": "#010102",
+  "background_color": "#010102",
   "share_target": {
     "action": "/share-target",
     "method": "POST",

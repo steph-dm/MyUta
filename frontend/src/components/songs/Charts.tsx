@@ -14,6 +14,7 @@ import type { MachineType, ReviewCoreFragment } from "@/gql/graphql";
 import { formatDay, shortDay } from "@/lib/dates";
 import { MACHINES } from "@/lib/machines";
 import { intlLocale } from "@/i18n";
+import { cn } from "@/lib/utils";
 import { DETAIL_PERCENT_FIELDS } from "@/components/reviews/form";
 
 export function ScoreChart({
@@ -54,15 +55,11 @@ export function ScoreChart({
     >
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 5, right: 15, left: 0, bottom: 5 }}>
-          <CartesianGrid
-            strokeDasharray="3 3"
-            stroke="currentColor"
-            opacity={0.15}
-            vertical={false}
-          />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--k-border)" vertical={false} />
           <XAxis
             dataKey="i"
-            tick={{ fontSize: 12, fill: "currentColor" }}
+            tick={{ fontSize: 11, fill: "var(--k-muted)" }}
+            axisLine={{ stroke: "var(--k-border)" }}
             tickLine={false}
             tickFormatter={(i: string) => (labelAt.has(Number(i)) ? data[Number(i)]!.label : "")}
           />
@@ -71,23 +68,38 @@ export function ScoreChart({
               Math.max(0, Math.floor(Math.min(...scores) - 5)),
               Math.min(100, Math.ceil(Math.max(...scores) + 5)),
             ]}
-            tick={{ fontSize: 12, fill: "currentColor" }}
+            tick={{ fontSize: 11, fill: "var(--k-muted)" }}
+            axisLine={{ stroke: "var(--k-border)" }}
+            tickLine={false}
           />
           <Tooltip
-            cursor={false}
+            cursor={{ fill: "var(--k-primary-tint)" }}
             content={({ active, payload }) =>
               active && payload?.[0] ? (
-                <div className="rounded-md border bg-card px-3 py-2 text-sm shadow">
-                  <p className="font-medium">
+                <div className="rounded-md border border-[var(--k-border-strong)] bg-card px-3 py-2 text-xs obsidian-specular">
+                  <p className="font-mono text-muted-foreground">
                     {formatDay((payload[0].payload as { date: string }).date)}
                   </p>
-                  <p style={{ color }}>{Number(payload[0].value).toFixed(3)}</p>
+                  <p
+                    className={cn(
+                      "font-mono text-sm font-semibold tabular-nums",
+                      MACHINES[machine].accent,
+                    )}
+                  >
+                    {Number(payload[0].value).toFixed(3)}
+                  </p>
                 </div>
               ) : null
             }
           />
-          <ReferenceLine y={average} stroke={color} strokeDasharray="5 5" strokeOpacity={0.5} />
-          <Bar dataKey="score" fill={color} fillOpacity={0.85} radius={[3, 3, 0, 0]} />
+          <ReferenceLine y={average} stroke={color} strokeDasharray="5 5" strokeOpacity={0.55} />
+          <Bar
+            dataKey="score"
+            fill={color}
+            fillOpacity={0.88}
+            maxBarSize={44}
+            radius={[4, 4, 0, 0]}
+          />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -121,15 +133,36 @@ export function BreakdownChart({
     >
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={rows} layout="vertical" margin={{ left: 20, right: 20 }}>
-          <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 12, fill: "currentColor" }} />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--k-border)" horizontal={false} />
+          <XAxis
+            type="number"
+            domain={[0, 100]}
+            tick={{ fontSize: 11, fill: "var(--k-muted)" }}
+            axisLine={{ stroke: "var(--k-border)" }}
+            tickLine={false}
+          />
           <YAxis
             type="category"
             dataKey="name"
             width={90}
-            tick={{ fontSize: 12, fill: "currentColor" }}
+            tick={{ fontSize: 11, fill: "var(--k-muted)" }}
+            axisLine={{ stroke: "var(--k-border)" }}
+            tickLine={false}
           />
-          <Tooltip formatter={(v) => Number(v).toFixed(1)} />
-          <Bar dataKey="value" fill={MACHINES[machine].hex} radius={[0, 3, 3, 0]} />
+          <Tooltip
+            cursor={{ fill: "var(--k-primary-tint)" }}
+            content={({ active, payload }) =>
+              active && payload?.[0] ? (
+                <div className="rounded-md border border-[var(--k-border-strong)] bg-card px-3 py-1.5 text-xs obsidian-specular">
+                  <span className="text-muted-foreground">{payload[0].payload.name}: </span>
+                  <span className="font-mono font-semibold tabular-nums text-foreground">
+                    {Number(payload[0].value).toFixed(1)}
+                  </span>
+                </div>
+              ) : null
+            }
+          />
+          <Bar dataKey="value" fill={MACHINES[machine].hex} barSize={20} radius={[0, 4, 4, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>

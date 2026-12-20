@@ -1,11 +1,11 @@
-/** Shared by the avatar component and the score card. */
+/** Shared by the avatar component and the score card (WCAG AA with #ffffff). */
 export const AVATAR_COLORS = [
-  { className: "bg-blue-700", hex: "#1d4ed8" },
-  { className: "bg-sky-700", hex: "#0369a1" },
-  { className: "bg-green-700", hex: "#15803d" },
-  { className: "bg-orange-700", hex: "#c2410c" },
-  { className: "bg-rose-700", hex: "#be123c" },
-  { className: "bg-slate-700", hex: "#334155" },
+  { className: "bg-[#5e6ad2]", hex: "#5e6ad2" },
+  { className: "bg-[#3f51b5]", hex: "#3f51b5" },
+  { className: "bg-[#1e8036]", hex: "#1e8036" },
+  { className: "bg-[#a85517]", hex: "#a85517" },
+  { className: "bg-[#7a4ca3]", hex: "#7a4ca3" },
+  { className: "bg-[#3c4352]", hex: "#3c4352" },
 ] as const;
 
 export function initials(name: string, email = ""): string {

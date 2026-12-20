@@ -48,15 +48,15 @@ export default function GoalEditor({
   const pct = goal && goal.bestScore ? Math.min(100, (goal.bestScore / goal.targetScore) * 100) : 0;
 
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
+    <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-border bg-raised/60 px-3 py-2 text-sm">
       {goal ? (
         <>
           {goal.achieved ? (
-            <Trophy className="h-4 w-4 text-amber-500" aria-hidden="true" />
+            <Trophy className="h-4 w-4 text-[var(--k-learn)]" aria-hidden="true" />
           ) : (
             <Target className={`h-4 w-4 ${MACHINES[machine].accent}`} aria-hidden="true" />
           )}
-          <span>
+          <span className="font-mono text-xs tabular-nums">
             {goal.achieved
               ? t("goal.achieved")
               : t("goal.progress", {
@@ -65,18 +65,21 @@ export default function GoalEditor({
                 })}
           </span>
           <div
-            className="h-2 w-24 rounded-full bg-muted"
+            className="h-1.5 w-24 rounded-full bg-control border border-border overflow-hidden"
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(pct)}
             aria-label={t("goal.title")}
           >
-            <div className="h-2 rounded-full bg-primary" style={{ width: `${pct}%` }} />
+            <div
+              className="h-full rounded-full"
+              style={{ width: `${pct}%`, backgroundColor: MACHINES[machine].hex }}
+            />
           </div>
         </>
       ) : (
-        <span className="text-muted-foreground">{t("goal.none")}</span>
+        <span className="text-xs text-muted-foreground">{t("goal.none")}</span>
       )}
       <Popover
         open={open}

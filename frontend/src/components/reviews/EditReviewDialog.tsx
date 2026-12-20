@@ -59,8 +59,8 @@ function EditReviewForm({ review, song, onClose }: Props & { review: ReviewCoreF
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-[560px] max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-[560px] max-h-[90vh] p-0 gap-0 flex flex-col overflow-hidden">
+        <DialogHeader className="shrink-0 px-5 pt-5 pb-3.5 border-b border-border text-left pr-10">
           <DialogTitle>{t("edit.title")}</DialogTitle>
           {song && (
             <DialogDescription>
@@ -68,14 +68,19 @@ function EditReviewForm({ review, song, onClose }: Props & { review: ReviewCoreF
             </DialogDescription>
           )}
         </DialogHeader>
-        <form onSubmit={submit} className="space-y-4" noValidate>
-          {errors.form && (
-            <div role="alert" className="text-sm text-destructive bg-destructive/10 p-3 rounded-md">
-              {errors.form}
-            </div>
-          )}
-          <ReviewFields value={values} onChange={setValues} errors={errors} />
-          <div className="flex justify-end gap-2">
+        <form onSubmit={submit} className="flex flex-col flex-1 min-h-0" noValidate>
+          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+            {errors.form && (
+              <div
+                role="alert"
+                className="rounded-md border border-[var(--k-danger-ring)] bg-[var(--k-danger-bg)] p-3 text-sm text-[var(--k-danger-light)]"
+              >
+                {errors.form}
+              </div>
+            )}
+            <ReviewFields value={values} onChange={setValues} errors={errors} />
+          </div>
+          <div className="shrink-0 flex justify-end gap-2 border-t border-border bg-rail/85 px-5 py-3">
             <Button type="button" variant="outline" onClick={onClose}>
               {t("common:actions.cancel")}
             </Button>

@@ -19,24 +19,29 @@ export default function AuthShell({
   const { t } = useTranslation();
   return (
     <main className="relative flex min-h-screen flex-col items-center justify-center bg-background p-4 pt-16">
-      <div className="absolute top-4 right-4 flex items-center gap-3">
+      <div className="obsidian-beam fixed inset-x-0 top-0 pointer-events-none" aria-hidden="true" />
+      <div className="absolute top-4 right-4 flex items-center gap-2.5">
         <LanguageSelector />
         <ThemeToggle />
       </div>
-      <Link to="/" className="mb-6 flex items-center gap-2">
-        <img src="/favicon.svg" alt="" className="w-8 h-8" />
-        <span className="text-xl font-bold">{t("appName")}</span>
+      <Link to="/" className="mb-6 flex items-center gap-2.5">
+        <img src="/favicon.svg" alt="" className="h-8 w-8 shrink-0 rounded-md" />
+        <span className="text-lg font-semibold tracking-[-0.02em]">{t("appName")}</span>
+        <span className="text-[10px] text-[var(--k-primary-light)]" aria-hidden="true">
+          ◆
+        </span>
       </Link>
-      <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1 text-center">
-          <CardTitle as="h1" className="text-2xl font-bold">
+      <Card className="relative w-full max-w-md overflow-hidden border-[var(--k-border-strong)]">
+        <div className="obsidian-beam" aria-hidden="true" />
+        <CardHeader className="space-y-1.5 text-center pt-6">
+          <CardTitle as="h1" className="text-xl font-semibold tracking-[-0.02em]">
             {title}
           </CardTitle>
           {subtitle && <CardDescription>{subtitle}</CardDescription>}
         </CardHeader>
         <CardContent className="space-y-4">
           {children}
-          {footer && <div className="text-center text-sm text-muted-foreground">{footer}</div>}
+          {footer && <div className="pt-1 text-center text-sm text-muted-foreground">{footer}</div>}
         </CardContent>
       </Card>
     </main>

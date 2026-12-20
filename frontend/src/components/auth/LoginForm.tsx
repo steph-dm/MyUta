@@ -45,7 +45,10 @@ export default function LoginForm({
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
       {errors.form && (
-        <div role="alert" className="text-sm text-destructive bg-destructive/10 p-3 rounded-md">
+        <div
+          role="alert"
+          className="rounded-md border border-[var(--k-danger-ring)] bg-[var(--k-danger-bg)] p-3 text-sm text-[var(--k-danger-light)]"
+        >
           {errors.form}
         </div>
       )}

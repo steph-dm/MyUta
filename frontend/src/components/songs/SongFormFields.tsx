@@ -97,7 +97,7 @@ export default function SongFormFields({ value, onChange, artistName, title, err
         </div>
         <FieldError id={`${id}-yt-error`} message={errors.youtubeUrl ?? searchError} />
         {results && (
-          <ul className="border rounded-md divide-y max-h-60 overflow-y-auto">
+          <ul className="border border-border rounded-lg bg-raised/60 divide-y divide-border max-h-60 overflow-y-auto">
             {results.length === 0 && (
               <li className="p-3 text-sm text-muted-foreground">{t("form.noVideos")}</li>
             )}
@@ -105,7 +105,7 @@ export default function SongFormFields({ value, onChange, artistName, title, err
               <li key={r.videoId}>
                 <button
                   type="button"
-                  className="w-full text-left px-3 py-2 text-sm hover:bg-muted/50 flex items-center gap-3"
+                  className="w-full text-left px-3 py-2 text-sm hover:bg-surface4 flex items-center gap-3"
                   aria-label={t("form.chooseVideo", { title: r.title })}
                   onClick={() => {
                     onChange({ ...value, youtubeUrl: watchUrl(r.videoId), generatedYoutube: true });

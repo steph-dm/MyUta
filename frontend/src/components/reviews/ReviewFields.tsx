@@ -54,6 +54,7 @@ export default function ReviewFields({ value, onChange, errors }: Props) {
             max={100}
             step={0.001}
             placeholder="85.500"
+            className="font-mono tabular-nums"
             value={value.score}
             onChange={(e) => set("score", e.target.value)}
             aria-invalid={!!errors.score}
@@ -79,7 +80,7 @@ export default function ReviewFields({ value, onChange, errors }: Props) {
           <Label htmlFor={`${id}-key`}>{t("fields.keyChange")}</Label>
           <select
             id={`${id}-key`}
-            className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+            className="obsidian-select h-9 w-full px-3 font-mono text-sm tabular-nums"
             value={value.keyChange}
             onChange={(e) => set("keyChange", Number(e.target.value))}
             aria-describedby={`${id}-key-hint`}
@@ -126,10 +127,10 @@ export default function ReviewFields({ value, onChange, errors }: Props) {
         />
       </div>
 
-      <div className="rounded-md border">
+      <div className="rounded-lg border border-border bg-raised/50 overflow-hidden">
         <button
           type="button"
-          className="flex w-full items-center gap-2 p-3 text-sm font-medium"
+          className="flex w-full items-center gap-2 p-3 text-sm font-medium hover:bg-raised transition-colors"
           aria-expanded={detailsOpen}
           aria-controls={`${id}-details`}
           onClick={() => setDetailsOpen((o) => !o)}

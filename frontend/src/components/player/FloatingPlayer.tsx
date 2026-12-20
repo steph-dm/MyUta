@@ -93,11 +93,12 @@ export default function FloatingPlayer() {
   return (
     <aside
       aria-label={t("player.title")}
-      className="fixed bottom-0 inset-x-0 sm:inset-x-auto sm:bottom-4 sm:right-4 z-50 sm:w-[380px] bg-background border-t sm:border sm:rounded-lg shadow-lg"
+      className="fixed bottom-0 inset-x-0 sm:inset-x-auto sm:bottom-4 sm:right-4 z-50 sm:w-[380px] bg-card border-t sm:border border-[var(--k-border-strong)] sm:rounded-xl obsidian-specular overflow-hidden"
     >
-      <div className="flex items-center gap-2 px-3 py-2">
+      <div className="obsidian-beam" aria-hidden="true" />
+      <div className="flex items-center gap-2 px-3 py-2 border-b border-border bg-rail/80">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium truncate">{current.title}</p>
+          <p className="text-[13px] font-semibold tracking-[-0.01em] truncate">{current.title}</p>
           <p className="text-xs text-muted-foreground truncate">{current.artist}</p>
         </div>
         {hasQueue && (
@@ -105,25 +106,25 @@ export default function FloatingPlayer() {
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-7 w-7 p-0"
               onClick={previous}
               disabled={index === 0}
               aria-label={t("player.previous")}
             >
-              <SkipBack className="h-4 w-4" aria-hidden="true" />
+              <SkipBack className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
-            <span className="text-xs tabular-nums text-muted-foreground">
+            <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
               {t("player.queue", { index: index + 1, total: queue.length })}
             </span>
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0"
+              className="h-7 w-7 p-0"
               onClick={next}
               disabled={index >= queue.length - 1}
               aria-label={t("player.next")}
             >
-              <SkipForward className="h-4 w-4" aria-hidden="true" />
+              <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </>
         )}
@@ -131,32 +132,37 @@ export default function FloatingPlayer() {
           href={watchUrl(id)}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-raised hover:text-foreground"
           aria-label={t("player.openOnYouTube")}
           title={t("player.openOnYouTube")}
         >
-          <ExternalLink className="h-4 w-4" aria-hidden="true" />
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
         </a>
         <Button
           variant="ghost"
           size="sm"
-          className="h-8 w-8 p-0"
+          className="h-7 w-7 p-0"
           onClick={stop}
           aria-label={t("actions.close")}
         >
-          <X className="h-4 w-4" aria-hidden="true" />
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
         </Button>
       </div>
       {failed ? (
-        <p role="status" className="px-3 pb-3 text-sm text-muted-foreground">
+        <p role="status" className="px-3 py-3 text-sm text-muted-foreground">
           {t("player.unavailable")}{" "}
-          <a className="underline" href={watchUrl(id)} target="_blank" rel="noopener noreferrer">
+          <a
+            className="text-[var(--k-primary-light)] underline"
+            href={watchUrl(id)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             {t("player.openOnYouTube")}
           </a>
         </p>
       ) : (
         <div
-          className="aspect-video min-h-[200px] w-full bg-black sm:rounded-b-lg overflow-hidden"
+          className="aspect-video min-h-[200px] w-full bg-[#060709] overflow-hidden"
           ref={host}
         />
       )}

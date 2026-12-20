@@ -97,12 +97,13 @@ export default function DataCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg flex items-center gap-2">
-          <Database className="h-5 w-5" aria-hidden="true" /> {t("data.title")}
+        <CardTitle className="text-base flex items-center gap-2">
+          <Database className="h-4 w-4 text-[var(--k-primary-light)]" aria-hidden="true" />{" "}
+          {t("data.title")}
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border p-4">
+      <CardContent className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-border bg-raised/60 p-3.5">
           <div>
             <p className="font-medium text-sm">{t("data.export")}</p>
             <p className="text-xs text-muted-foreground">{t("data.exportDesc")}</p>
@@ -113,17 +114,17 @@ export default function DataCard() {
                 key={f}
                 variant="outline"
                 size="sm"
-                className="gap-2"
+                className="gap-1.5 font-mono text-xs"
                 disabled={busy !== null}
                 onClick={() => void exportAs(f)}
               >
-                <Download className="h-4 w-4" aria-hidden="true" />
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 {f.toUpperCase()}
               </Button>
             ))}
           </div>
         </div>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-border bg-raised/60 p-3.5">
           <div>
             <p className="font-medium text-sm">{t("data.import")}</p>
             <p className="text-xs text-muted-foreground">{t("data.importDesc")}</p>

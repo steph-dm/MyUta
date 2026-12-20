@@ -20,9 +20,11 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center py-12 text-center">
-      <Icon className="h-12 w-12 text-muted-foreground/40 mb-4" aria-hidden="true" />
-      <h3 className="text-lg font-medium mb-1">{title}</h3>
+    <div className="flex flex-col items-center justify-center rounded-[10px] border border-dashed border-border bg-card/60 py-12 px-4 text-center">
+      <div className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-lg border border-border bg-raised text-muted-foreground">
+        <Icon className="h-6 w-6" aria-hidden="true" />
+      </div>
+      <h3 className="text-base font-semibold tracking-[-0.01em] mb-1">{title}</h3>
       {description && <p className="text-sm text-muted-foreground max-w-sm">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
@@ -33,9 +35,12 @@ export function EmptyState({
 export function ErrorState({ onRetry, message }: { onRetry?: () => void; message?: string }) {
   const { t } = useTranslation();
   return (
-    <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
-      <AlertTriangle className="h-8 w-8 text-destructive" aria-hidden="true" />
-      <p className="text-sm text-muted-foreground">{message ?? t("errors.loadFailed")}</p>
+    <div
+      role="alert"
+      className="flex flex-col items-center gap-3 rounded-[10px] border border-[var(--k-danger-ring)] bg-dangerBg/80 py-10 px-4 text-center"
+    >
+      <AlertTriangle className="h-7 w-7 text-[var(--k-danger-light)]" aria-hidden="true" />
+      <p className="text-sm text-foreground">{message ?? t("errors.loadFailed")}</p>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry}>
           {t("actions.retry")}
@@ -97,12 +102,16 @@ class Boundary extends Component<BoundaryProps, { error: Error | null }> {
         className={cn(
           "flex items-center gap-3 text-center",
           compact
-            ? "rounded-lg border border-destructive/20 bg-destructive/5 p-4"
+            ? "rounded-lg border border-[var(--k-danger-ring)] bg-[var(--k-danger-bg)] p-4"
             : "flex-col justify-center py-16",
         )}
       >
         <AlertTriangle
-          className={compact ? "h-5 w-5 text-destructive" : "h-12 w-12 text-destructive"}
+          className={
+            compact
+              ? "h-5 w-5 text-[var(--k-danger-light)]"
+              : "h-12 w-12 text-[var(--k-danger-light)]"
+          }
           aria-hidden="true"
         />
         <p className="text-sm text-muted-foreground">{t("common:errors.unexpected")}</p>
@@ -120,7 +129,7 @@ export const ErrorBoundary = withTranslation()(Boundary);
 export function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
-    <p id={id} className="text-sm text-destructive" role="alert">
+    <p id={id} className="text-xs font-medium text-[var(--k-danger-light)]" role="alert">
       {message}
     </p>
   );

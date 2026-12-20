@@ -45,7 +45,14 @@ export {
 
 export function MachineBadge({ type, className }: { type: MachineType; className?: string }) {
   return (
-    <Badge variant="secondary" className={cn(MACHINES[type].badge, className)}>
+    <Badge
+      variant="outline"
+      className={cn(
+        "font-mono text-[11px] font-semibold tracking-[0.02em]",
+        MACHINES[type].badge,
+        className,
+      )}
+    >
       {MACHINES[type].label}
     </Badge>
   );
@@ -62,15 +69,18 @@ export function ScoreBadge({
 }) {
   const { t } = useTranslation("reviews");
   return (
-    <span className="inline-flex items-center gap-1">
+    <span className="inline-flex items-center gap-1.5">
       <Badge
-        variant="secondary"
-        className={cn("tabular-nums", BAND_BADGE[scoreBand(score, machine)])}
+        variant="outline"
+        className={cn(
+          "font-mono tabular-nums font-semibold",
+          BAND_BADGE[scoreBand(score, machine)],
+        )}
       >
         {score.toFixed(3)}
       </Badge>
       {personalBest && (
-        <span title={t("personalBest")} className="inline-flex items-center text-amber-500">
+        <span title={t("personalBest")} className="inline-flex items-center text-[var(--k-learn)]">
           <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="sr-only">{t("personalBest")}</span>
         </span>
@@ -84,7 +94,7 @@ export function GenreBadges({ genres }: { genres: readonly Genre[] }) {
   return (
     <div className="flex flex-wrap gap-1">
       {genres.map((g) => (
-        <Badge key={g} variant="secondary" className={cn("text-xs", genreColor(g))}>
+        <Badge key={g} variant="outline" className={cn("text-[11px] rounded-[5px]", genreColor(g))}>
           {t(`genres.${g}`)}
         </Badge>
       ))}
@@ -100,7 +110,7 @@ export function IssueBadges({ issues }: { issues: readonly Issue[] }) {
   return (
     <div className="flex flex-wrap gap-1">
       {sorted.map((i) => (
-        <Badge key={i} variant="outline" className={cn("text-xs", issueColor(i))}>
+        <Badge key={i} variant="outline" className={cn("text-[11px] rounded-[5px]", issueColor(i))}>
           {t(`issues.${i}`)}
         </Badge>
       ))}
@@ -259,7 +269,10 @@ export function MachinePicker({
       id={id}
       role="radiogroup"
       aria-label={label}
-      className={cn("grid gap-2", allowNone ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3")}
+      className={cn(
+        "grid gap-1.5 rounded-lg border border-border bg-raised p-1",
+        allowNone ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3",
+      )}
     >
       {options.map((m, idx) => {
         const selected = value === m;
@@ -271,8 +284,12 @@ export function MachinePicker({
             role="radio"
             aria-checked={selected}
             size="sm"
-            variant={selected ? "default" : "outline"}
-            className={cn("min-h-11 px-1 text-xs sm:text-sm", selected && m && MACHINES[m].button)}
+            variant={selected ? "default" : "ghost"}
+            className={cn(
+              "min-h-11 px-1.5 text-xs sm:text-sm font-medium",
+              !selected && "text-muted-foreground hover:text-foreground hover:bg-control",
+              selected && m && MACHINES[m].button,
+            )}
             tabIndex={focusable ? 0 : -1}
             onKeyDown={(e) => {
               if (!["ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp"].includes(e.key)) return;
@@ -315,7 +332,12 @@ export function MachineSection({
   const collapsed = userCollapsed ?? count === 0;
   const regionId = `machine-section-${type}`;
   return (
-    <section className={cn("border rounded-lg", MACHINES[type].border)}>
+    <section
+      className={cn(
+        "rounded-[10px] border bg-card obsidian-specular overflow-hidden",
+        MACHINES[type].border,
+      )}
+    >
       <Heading>
         <button
           type="button"
@@ -323,21 +345,21 @@ export function MachineSection({
           aria-expanded={!collapsed}
           aria-controls={regionId}
           className={cn(
-            "w-full flex items-center gap-3 p-4 hover:bg-muted/50 transition-colors text-left",
-            collapsed ? "rounded-lg" : "rounded-t-lg",
+            "w-full flex items-center gap-3 px-4 py-3 hover:bg-raised/80 transition-colors text-left",
+            !collapsed && "border-b border-border/80 bg-raised/40",
           )}
         >
           {collapsed ? (
-            <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+            <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           ) : (
-            <ChevronDown className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+            <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           )}
-          <MachineBadge type={type} className="text-sm px-3 py-1" />
-          <span className="text-sm text-muted-foreground">{countLabel}</span>
+          <MachineBadge type={type} className="text-xs px-2.5 py-0.5" />
+          <span className="font-mono text-xs tabular-nums text-muted-foreground">{countLabel}</span>
         </button>
       </Heading>
       {!collapsed && (
-        <div id={regionId} className="px-4 pb-4 pt-3">
+        <div id={regionId} className="p-4">
           {children}
         </div>
       )}
@@ -368,15 +390,15 @@ export function Pagination({
       aria-label={t("pagination.page", { page, pages })}
       className="flex flex-wrap items-center justify-between gap-2 pt-2"
     >
-      <p className="text-sm text-muted-foreground">
+      <p className="font-mono text-xs tabular-nums text-muted-foreground whitespace-nowrap">
         {t("pagination.showing", { from, to, total })}
       </p>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {onPageSize && (
-          <label className="flex items-center gap-1 text-sm text-muted-foreground">
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground whitespace-nowrap shrink-0">
             {t("pagination.perPage")}
             <select
-              className="h-8 rounded-md border bg-background px-2 text-sm"
+              className="obsidian-select h-8 px-2 font-mono text-xs tabular-nums"
               value={pageSize}
               onChange={(e) => onPageSize(Number(e.target.value))}
             >
@@ -388,29 +410,31 @@ export function Pagination({
             </select>
           </label>
         )}
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 w-8 p-0"
-          disabled={page <= 1}
-          onClick={() => onPage(page - 1)}
-          aria-label={t("pagination.previous")}
-        >
-          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-        </Button>
-        <span className="text-sm tabular-nums text-muted-foreground">
-          {page} / {pages}
-        </span>
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 w-8 p-0"
-          disabled={page >= pages}
-          onClick={() => onPage(page + 1)}
-          aria-label={t("pagination.next")}
-        >
-          <ChevronRight className="h-4 w-4" aria-hidden="true" />
-        </Button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 w-8 p-0"
+            disabled={page <= 1}
+            onClick={() => onPage(page - 1)}
+            aria-label={t("pagination.previous")}
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          </Button>
+          <span className="font-mono text-xs tabular-nums text-muted-foreground px-1 whitespace-nowrap">
+            {page} / {pages}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 w-8 p-0"
+            disabled={page >= pages}
+            onClick={() => onPage(page + 1)}
+            aria-label={t("pagination.next")}
+          >
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </div>
       </div>
     </nav>
   );
@@ -434,7 +458,12 @@ export function FavoriteButton({
       type="button"
       variant="outline"
       size="sm"
-      className={cn("h-8 w-8 p-0", active && "text-red-500", className)}
+      className={cn(
+        "h-8 w-8 p-0",
+        active &&
+          "border-[var(--k-danger-ring)] bg-[var(--k-danger-bg)] text-[var(--k-danger-light)]",
+        className,
+      )}
       onClick={() => onToggle(!active)}
       aria-pressed={active}
       aria-label={label}

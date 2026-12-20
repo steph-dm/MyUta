@@ -108,7 +108,7 @@ export default function Register() {
           {t("register.hasAccount")}{" "}
           <Link
             to={`/login${params.get("next") ? `?next=${encodeURIComponent(next)}` : ""}`}
-            className="text-primary hover:underline font-medium"
+            className="text-[var(--k-primary-light)] hover:underline font-medium"
           >
             {t("register.login")}
           </Link>
@@ -118,7 +118,10 @@ export default function Register() {
       <GoogleLogin next={next} />
       <form onSubmit={submit} className="space-y-4" noValidate>
         {errors.form && (
-          <div role="alert" className="text-sm text-destructive bg-destructive/10 p-3 rounded-md">
+          <div
+            role="alert"
+            className="rounded-md border border-[var(--k-danger-ring)] bg-[var(--k-danger-bg)] p-3 text-sm text-[var(--k-danger-light)]"
+          >
             {errors.form}
           </div>
         )}

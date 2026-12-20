@@ -74,18 +74,21 @@ export default function SongDetail() {
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {t("detail.back")}
         </Link>
       </Button>
-      <Card>
+      <Card className="obsidian-stage overflow-hidden">
+        <div className="obsidian-beam" aria-hidden="true" />
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <h1 className="text-2xl font-bold break-words">{song.title}</h1>
+              <h1 className="text-2xl font-semibold tracking-[-0.025em] break-words">
+                {song.title}
+              </h1>
               <Link
                 to={`/artists/${song.artist.id}`}
-                className="text-muted-foreground hover:underline"
+                className="text-sm text-muted-foreground hover:text-[var(--k-primary-light)] hover:underline"
               >
                 {song.artist.name}
               </Link>
-              <div className="mt-2">
+              <div className="mt-2.5">
                 <GenreBadges genres={song.genres} />
               </div>
             </div>
@@ -102,7 +105,7 @@ export default function SongDetail() {
               <Button
                 variant="outline"
                 size="sm"
-                className="h-9 gap-1"
+                className="h-9 gap-1.5"
                 onClick={() => setEditing(true)}
               >
                 <Pencil className="h-4 w-4" aria-hidden="true" /> {t("card.edit")}
@@ -110,12 +113,12 @@ export default function SongDetail() {
               <Button
                 variant="outline"
                 size="sm"
-                className="h-9 gap-1 text-destructive"
+                className="h-9 gap-1.5 text-[var(--k-danger-light)] hover:border-[var(--k-danger-ring)] hover:bg-[var(--k-danger-bg)]"
                 onClick={() => setDeleting(true)}
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" /> {t("delete.button")}
               </Button>
-              <Button size="sm" className="h-9 gap-1" onClick={openLog}>
+              <Button size="sm" className="h-9 gap-1.5" onClick={openLog}>
                 <Plus className="h-4 w-4" aria-hidden="true" /> {t("detail.add")}
               </Button>
             </div>

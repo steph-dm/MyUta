@@ -3,11 +3,10 @@ import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { useQuery } from "@apollo/client";
 import { useTranslation } from "react-i18next";
-import { Plus } from "lucide-react";
+import { ListMusic, Plus } from "lucide-react";
 import { DASHBOARD } from "@/graphql/reviews";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { MachineSection } from "@/components/shared";
+import { EmptyState, MachineSection } from "@/components/shared";
 import ReviewsTable from "@/components/reviews/ReviewsTable";
 import { MACHINES, MACHINE_TYPES } from "@/lib/machines";
 import { shareProblem, takeSharedImage } from "@/lib/shareTarget";
@@ -67,38 +66,52 @@ export default function Reviews() {
   const machines = [...MACHINE_TYPES].sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0));
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-2">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <CardTitle as="h1">{t("title")}</CardTitle>
-          <CardDescription>
+          <h1 className="text-2xl font-semibold tracking-[-0.025em]">{t("title")}</h1>
+          <p className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
             {total !== undefined ? t("count", { count: total }) : t("description")}
-          </CardDescription>
+          </p>
         </div>
-        <Button onClick={openLog} className="gap-2">
+        <Button onClick={openLog} className="gap-1.5">
           <Plus className="h-4 w-4" aria-hidden="true" />
           {t("add")}
         </Button>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {machines.map((m) => {
-          const count = counts.get(m) ?? 0;
-          return (
-            <MachineSection
-              key={m}
-              type={m}
-              count={count}
-              countLabel={count ? t("count", { count }) : t("none")}
-              headingAs="h2"
-            >
-              <ReviewsTable
-                filter={{ machineType: m }}
-                caption={t("table.caption", { machine: MACHINES[m].label })}
-              />
-            </MachineSection>
-          );
-        })}
-      </CardContent>
+      </div>
+      {total === 0 ? (
+        <EmptyState
+          icon={ListMusic}
+          title={t("table.empty")}
+          description={t("description")}
+          action={
+            <Button onClick={openLog} className="gap-1.5">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {t("add")}
+            </Button>
+          }
+        />
+      ) : (
+        <div className="space-y-3">
+          {machines.map((m) => {
+            const count = counts.get(m) ?? 0;
+            return (
+              <MachineSection
+                key={m}
+                type={m}
+                count={count}
+                countLabel={count ? t("count", { count }) : t("none")}
+                headingAs="h2"
+              >
+                <ReviewsTable
+                  filter={{ machineType: m }}
+                  caption={t("table.caption", { machine: MACHINES[m].label })}
+                />
+              </MachineSection>
+            );
+          })}
+        </div>
+      )}
       {logMounted && (
         <Suspense fallback={null}>
           <LogReviewDialog
@@ -111,6 +124,6 @@ export default function Reviews() {
           />
         </Suspense>
       )}
-    </Card>
+    </div>
   );
 }

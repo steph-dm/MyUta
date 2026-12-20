@@ -24,8 +24,9 @@ export default function FavoritesCard() {
     <Card>
       <CardHeader className="flex flex-row items-start justify-between gap-2">
         <div>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Heart className="h-5 w-5" aria-hidden="true" /> {t("favorites.title")}
+          <CardTitle className="text-base flex items-center gap-2">
+            <Heart className="h-4 w-4 text-[var(--k-danger-light)]" aria-hidden="true" />{" "}
+            {t("favorites.title")}
           </CardTitle>
           <CardDescription>{t("favorites.songs", { count: songs.length })}</CardDescription>
         </div>
@@ -60,7 +61,7 @@ export default function FavoritesCard() {
               {songs.map((s) => (
                 <li
                   key={s.id}
-                  className="flex items-center justify-between gap-2 p-3 rounded-lg border"
+                  className="flex items-center justify-between gap-2 p-3 rounded-lg border border-border bg-raised/60 transition-colors hover:border-[var(--k-border-strong)]"
                 >
                   <div className="min-w-0">
                     <Link
@@ -95,7 +96,7 @@ export default function FavoritesCard() {
                   {artists.map((a) => (
                     <li
                       key={a.id}
-                      className="flex items-center gap-1 rounded-full border pl-3 pr-1 py-1 text-sm"
+                      className="flex items-center gap-1 rounded-full border border-border bg-raised/60 pl-3 pr-1 py-1 text-sm"
                     >
                       <Link to={`/artists/${a.id}`} className="hover:underline">
                         {a.name}

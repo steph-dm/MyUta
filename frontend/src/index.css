@@ -2,52 +2,184 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Canonical Linear · Obsidian Command IDE Design Tokens (aligned with Koe & Koe Link) */
 @layer base {
   :root {
     color-scheme: light;
-    --background: 0 0% 98%;
-    --foreground: 0 0% 9%;
+
+    /* Surface ladder (harmonized inverse/light Obsidian) */
+    --k-canvas: #f7f8fa;
+    --k-rail: #f1f2f5;
+    --k-rail-rgb: 241 242 245;
+    --k-surface: #ffffff;
+    --k-raised: #f4f5f7;
+    --k-raised-rgb: 244 245 247;
+    --k-control: #ffffff;
+    --k-control-rgb: 255 255 255;
+    --k-surface-4: #eaedf2;
+    --k-surface-4-rgb: 234 237 242;
+    --k-stage-bg: radial-gradient(
+      115% 110% at 50% 0%,
+      rgba(79, 91, 194, 0.1) 0%,
+      #f6f7fb 58%,
+      #ffffff 100%
+    );
+
+    /* Hairline depth system (zero drop shadows) */
+    --k-border: #e2e4ea;
+    --k-border-strong: #cdd2dc;
+    --k-border-tertiary: #bcc2cf;
+    --k-border-control: #c5cbd6;
+    --k-border-control-hover: #9ba3b4;
+    --k-specular: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    --k-beam: linear-gradient(90deg, transparent 10%, rgba(79, 91, 194, 0.45) 50%, transparent 90%);
+
+    /* Typography inks */
+    --k-ink: #0f1011;
+    --k-body: #2d3139;
+    --k-muted: #555b66;
+    --k-subtle: #646b78;
+    --k-disabled: #8f96a3;
+
+    /* Scarce primary lavender accent (WCAG AA verified) */
+    --k-primary: #4f5bc2;
+    --k-primary-ink: #ffffff;
+    --k-primary-hover: #434eb3;
+    --k-primary-down: #3943a0;
+    --k-primary-light: #434eb3;
+    --k-primary-tint: rgba(79, 91, 194, 0.1);
+    --k-primary-ring: rgba(79, 91, 194, 0.28);
+    --k-focus-ring: #4f5bc2;
+
+    /* Semantic accents */
+    --k-known: #166534;
+    --k-known-dot: #22a055;
+    --k-known-tint: rgba(22, 163, 74, 0.1);
+    --k-known-ring: rgba(22, 163, 74, 0.28);
+    --k-learn: #9a4e13;
+    --k-learn-wash: rgba(217, 119, 6, 0.11);
+    --k-learn-ring: rgba(217, 119, 6, 0.32);
+    --k-danger: #c93b3b;
+    --k-danger-strong: #b92c2c;
+    --k-danger-hover: #9f2323;
+    --k-danger-down: #881d1d;
+    --k-danger-light: #b91c1c;
+    --k-danger-bg: #fef2f2;
+    --k-danger-bg-rgb: 254 242 242;
+    --k-danger-ring: rgba(201, 59, 59, 0.32);
+
+    /* Tailwind semantic HSL bridge */
+    --background: 220 20% 98%;
+    --foreground: 210 6% 6%;
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 9%;
+    --card-foreground: 210 6% 6%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 9%;
-    --primary: 207 90% 40%;
+    --popover-foreground: 210 6% 6%;
+    --primary: 234 49% 54%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 0 0% 94%;
-    --secondary-foreground: 0 0% 15%;
-    --muted: 0 0% 94%;
-    --muted-foreground: 0 0% 40%;
-    --accent: 0 0% 94%;
-    --accent-foreground: 0 0% 15%;
-    --destructive: 0 72% 51%;
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 210 6% 12%;
+    --muted: 220 14% 95%;
+    --muted-foreground: 219 9% 37%;
+    --accent: 220 16% 93%;
+    --accent-foreground: 210 6% 8%;
+    --destructive: 0 60% 48%;
     --destructive-foreground: 0 0% 100%;
-    --border: 0 0% 89%;
-    --input: 0 0% 89%;
-    --ring: 207 90% 40%;
+    --border: 225 14% 90%;
+    --input: 219 16% 81%;
+    --ring: 234 49% 54%;
     --radius: 0.5rem;
   }
 
   .dark {
     color-scheme: dark;
-    --background: 0 0% 7%;
-    --foreground: 0 0% 90%;
-    --card: 0 0% 11%;
-    --card-foreground: 0 0% 90%;
-    --popover: 0 0% 11%;
-    --popover-foreground: 0 0% 90%;
-    --primary: 207 90% 54%;
-    --primary-foreground: 0 0% 5%;
-    --secondary: 0 0% 15%;
-    --secondary-foreground: 0 0% 90%;
-    --muted: 0 0% 15%;
-    --muted-foreground: 0 0% 55%;
-    --accent: 0 0% 15%;
-    --accent-foreground: 0 0% 90%;
-    --destructive: 0 72% 51%;
+
+    /* Exact Koe / Koe Link 4-step Linear · Obsidian surface ladder */
+    --k-canvas: #010102;
+    --k-rail: #070809;
+    --k-rail-rgb: 7 8 9;
+    --k-surface: #0f1011;
+    --k-raised: #141516;
+    --k-raised-rgb: 20 21 22;
+    --k-control: #18191a;
+    --k-control-rgb: 24 25 26;
+    --k-surface-4: #222428;
+    --k-surface-4-rgb: 34 36 40;
+    --k-stage-bg: radial-gradient(
+      115% 110% at 50% 0%,
+      rgba(94, 106, 210, 0.18) 0%,
+      #0b0c10 58%,
+      #060709 100%
+    );
+
+    /* Hairline depth system (1px borders + subtle top specular edge, zero drop shadows) */
+    --k-border: #23252a;
+    --k-border-strong: #34343a;
+    --k-border-tertiary: #3e3e44;
+    --k-border-control: #454852;
+    --k-border-control-hover: #5e6270;
+    --k-specular: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+    --k-beam: linear-gradient(
+      90deg,
+      transparent 10%,
+      rgba(130, 143, 255, 0.5) 50%,
+      transparent 90%
+    );
+
+    /* Typography inks (WCAG 2.2 AA verified on #010102 and #0f1011) */
+    --k-ink: #f7f8f8;
+    --k-body: #d0d6e0;
+    --k-muted: #8a8f98;
+    --k-subtle: #7e848f;
+    --k-disabled: #62666d;
+
+    /* Scarce signature lavender accent */
+    --k-primary: #5e6ad2;
+    --k-primary-ink: #ffffff;
+    --k-primary-hover: #535fc7;
+    --k-primary-down: #4854ba;
+    --k-primary-light: #828fff;
+    --k-primary-tint: rgba(94, 106, 210, 0.16);
+    --k-primary-ring: rgba(130, 143, 255, 0.34);
+    --k-focus-ring: #828fff;
+
+    /* Semantic accents */
+    --k-known: #4cc38a;
+    --k-known-dot: #27a644;
+    --k-known-tint: rgba(39, 166, 68, 0.15);
+    --k-known-ring: rgba(39, 166, 68, 0.34);
+    --k-learn: #e5995c;
+    --k-learn-wash: rgba(229, 153, 92, 0.13);
+    --k-learn-ring: rgba(229, 153, 92, 0.36);
+    --k-danger: #e55353;
+    --k-danger-strong: #c93b3b;
+    --k-danger-hover: #b53333;
+    --k-danger-down: #9e2b2b;
+    --k-danger-light: #f27474;
+    --k-danger-bg: #241215;
+    --k-danger-bg-rgb: 36 18 21;
+    --k-danger-ring: rgba(229, 83, 83, 0.42);
+
+    /* Tailwind semantic HSL bridge */
+    --background: 240 33% 1%;
+    --foreground: 180 7% 97%;
+    --card: 210 6% 6%;
+    --card-foreground: 180 7% 97%;
+    --popover: 210 6% 6%;
+    --popover-foreground: 180 7% 97%;
+    --primary: 234 57% 60%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 5% 8%;
+    --secondary-foreground: 218 20% 85%;
+    --muted: 210 5% 8%;
+    --muted-foreground: 219 7% 57%;
+    --accent: 210 4% 10%;
+    --accent-foreground: 180 7% 97%;
+    --destructive: 0 58% 51%;
     --destructive-foreground: 0 0% 100%;
-    --border: 0 0% 18%;
-    --input: 0 0% 15%;
-    --ring: 207 90% 54%;
+    --border: 223 9% 15%;
+    --input: 226 9% 30%;
+    --ring: 233 100% 75%;
   }
 }
 
@@ -57,7 +189,9 @@
   }
   body {
     margin: 0;
-    @apply bg-background text-foreground font-sans;
+    background-color: var(--k-canvas);
+    color: var(--k-ink);
+    @apply font-sans;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -67,7 +201,65 @@
   input,
   select,
   textarea {
-    @apply transition-colors duration-200;
+    @apply transition-colors duration-150;
+  }
+}
+
+@layer components {
+  .obsidian-beam {
+    height: 2px;
+    width: 100%;
+    background: var(--k-beam);
+  }
+
+  .obsidian-specular {
+    box-shadow: var(--k-specular);
+  }
+
+  .obsidian-stage {
+    background: var(--k-stage-bg);
+    border-color: var(--k-border-strong);
+    box-shadow: var(--k-specular);
+  }
+
+  .obsidian-kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 20px;
+    min-width: 20px;
+    padding: 0 5px;
+    border-radius: 4px;
+    border: 1px solid var(--k-border-strong);
+    background: var(--k-raised);
+    color: var(--k-muted);
+    font-family: theme("fontFamily.mono");
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .obsidian-select {
+    background-color: var(--k-control);
+    border: 1px solid var(--k-border-control);
+    color: var(--k-ink);
+    border-radius: 6px;
+  }
+
+  .obsidian-select:hover:not(:focus):not(:disabled) {
+    border-color: var(--k-border-control-hover);
+  }
+
+  .obsidian-select:focus-visible {
+    outline: none;
+    border-color: var(--k-primary);
+    box-shadow: 0 0 0 2px var(--k-primary-ring);
+  }
+
+  .obsidian-select option {
+    background-color: var(--k-surface);
+    color: var(--k-ink);
   }
 }
 
@@ -78,7 +270,7 @@
 }
 
 code {
-  font-family: ui-monospace, Menlo, Monaco, Consolas, "Courier New", monospace;
+  font-family: theme("fontFamily.mono");
 }
 
 @media (prefers-reduced-motion: reduce) {

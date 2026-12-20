@@ -159,5 +159,17 @@
   },
   "privacy": {
     "analytics": "This site counts page views and feature use with cookieless analytics. No song titles, names or e-mail addresses are sent."
+  },
+  "command": {
+    "open": "Quick Command",
+    "placeholder": "Jump to page, song, artist, or action…",
+    "navigation": "Navigation",
+    "actions": "Actions",
+    "songs": "Songs",
+    "artists": "Artists",
+    "logTake": "Log a take",
+    "toggleTheme": "Toggle dark / light theme",
+    "switchLanguage": "Switch language ({{lang}})",
+    "searching": "Searching…"
   }
 }

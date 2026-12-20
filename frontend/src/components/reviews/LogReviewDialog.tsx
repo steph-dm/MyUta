@@ -305,15 +305,15 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
   return (
     <>
       <Dialog open={open} onOpenChange={requestClose}>
-        <DialogContent className="sm:max-w-[640px] max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+        <DialogContent className="sm:max-w-[640px] max-h-[90vh] p-0 gap-0 flex flex-col overflow-hidden">
+          <DialogHeader className="shrink-0 px-5 pt-5 pb-3.5 border-b border-border text-left">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 pr-7">
               <div>
                 <DialogTitle>{t("log.title")}</DialogTitle>
                 <DialogDescription>{t("log.description")}</DialogDescription>
               </div>
               {ocrEnabled && (
-                <div className="flex gap-2 sm:mr-6">
+                <div className="flex flex-wrap gap-2">
                   <input
                     ref={fileInput}
                     type="file"
@@ -360,89 +360,96 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
             </div>
           </DialogHeader>
 
-          <form onSubmit={submit} onChange={touch} className="space-y-4" noValidate>
-            {attachment && (
-              <AttachedImage
-                file={attachment.file}
-                status={attachment.status}
-                canRead={ocrEnabled && !tooLarge && !attachment.convertFailed}
-                message={
-                  attachment.convertFailed
-                    ? t("photo.convertFailed")
-                    : tooLarge
-                      ? t("photo.tooLarge", { maxMb: Math.round(maxUploadBytes / 1048576) })
-                      : !ocrEnabled
-                        ? t("photo.ocrDisabled")
-                        : attachment.status === "attached" && attachment.fromShare
-                          ? t("photo.shared")
-                          : undefined
-                }
-                onRead={() => void readImage(attachment.file)}
-                onRemove={() => {
-                  photoGen.current++;
-                  setAttachment(null);
-                }}
-              />
-            )}
-            {errors.form && (
-              <div
-                role="alert"
-                className="text-sm text-destructive bg-destructive/10 p-3 rounded-md"
-              >
-                {errors.form}
-              </div>
-            )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label htmlFor={`${id}-artist`}>{t("log.artist")}</Label>
-                <ArtistCombobox
-                  id={`${id}-artist`}
-                  value={artist}
-                  onSelect={chooseArtist}
-                  invalid={!!errors.artist}
-                  describedBy={errors.artist ? `${id}-artist-error` : undefined}
-                />
-                <FieldError id={`${id}-artist-error`} message={errors.artist} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor={`${id}-song`}>{t("log.song")}</Label>
-                <SongCombobox
-                  id={`${id}-song`}
-                  artistId={artist?.id}
-                  value={song}
-                  disabled={!artist}
-                  onSelect={(s) => {
-                    touch();
-                    setSong(s);
-                    setErrors((e) => ({ ...e, song: undefined }));
+          <form
+            onSubmit={submit}
+            onChange={touch}
+            className="flex flex-col flex-1 min-h-0"
+            noValidate
+          >
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+              {attachment && (
+                <AttachedImage
+                  file={attachment.file}
+                  status={attachment.status}
+                  canRead={ocrEnabled && !tooLarge && !attachment.convertFailed}
+                  message={
+                    attachment.convertFailed
+                      ? t("photo.convertFailed")
+                      : tooLarge
+                        ? t("photo.tooLarge", { maxMb: Math.round(maxUploadBytes / 1048576) })
+                        : !ocrEnabled
+                          ? t("photo.ocrDisabled")
+                          : attachment.status === "attached" && attachment.fromShare
+                            ? t("photo.shared")
+                            : undefined
+                  }
+                  onRead={() => void readImage(attachment.file)}
+                  onRemove={() => {
+                    photoGen.current++;
+                    setAttachment(null);
                   }}
-                  invalid={!!errors.song}
-                  describedBy={errors.song ? `${id}-song-error` : undefined}
                 />
-                <FieldError id={`${id}-song-error`} message={errors.song} />
+              )}
+              {errors.form && (
+                <div
+                  role="alert"
+                  className="rounded-md border border-[var(--k-danger-ring)] bg-[var(--k-danger-bg)] p-3 text-sm text-[var(--k-danger-light)]"
+                >
+                  {errors.form}
+                </div>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label htmlFor={`${id}-artist`}>{t("log.artist")}</Label>
+                  <ArtistCombobox
+                    id={`${id}-artist`}
+                    value={artist}
+                    onSelect={chooseArtist}
+                    invalid={!!errors.artist}
+                    describedBy={errors.artist ? `${id}-artist-error` : undefined}
+                  />
+                  <FieldError id={`${id}-artist-error`} message={errors.artist} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor={`${id}-song`}>{t("log.song")}</Label>
+                  <SongCombobox
+                    id={`${id}-song`}
+                    artistId={artist?.id}
+                    value={song}
+                    disabled={!artist}
+                    onSelect={(s) => {
+                      touch();
+                      setSong(s);
+                      setErrors((e) => ({ ...e, song: undefined }));
+                    }}
+                    invalid={!!errors.song}
+                    describedBy={errors.song ? `${id}-song-error` : undefined}
+                  />
+                  <FieldError id={`${id}-song-error`} message={errors.song} />
+                </div>
               </div>
-            </div>
-            {isNewSong && (
-              <SongFormFields
-                value={extras}
+              {isNewSong && (
+                <SongFormFields
+                  value={extras}
+                  onChange={(v) => {
+                    touch();
+                    setExtras(v);
+                  }}
+                  artistName={artist?.name ?? ""}
+                  title={song?.title ?? ""}
+                  errors={{ genres: errors.genres, youtubeUrl: errors.youtubeUrl }}
+                />
+              )}
+              <ReviewFields
+                value={review}
                 onChange={(v) => {
                   touch();
-                  setExtras(v);
+                  setReview(v);
                 }}
-                artistName={artist?.name ?? ""}
-                title={song?.title ?? ""}
-                errors={{ genres: errors.genres, youtubeUrl: errors.youtubeUrl }}
+                errors={errors}
               />
-            )}
-            <ReviewFields
-              value={review}
-              onChange={(v) => {
-                touch();
-                setReview(v);
-              }}
-              errors={errors}
-            />
-            <div className="flex flex-wrap justify-end gap-2 pt-2">
+            </div>
+            <div className="shrink-0 flex flex-wrap justify-end gap-2 border-t border-border bg-rail/85 px-5 py-3">
               <Button type="button" variant="outline" onClick={() => requestClose(false)}>
                 {t("common:actions.cancel")}
               </Button>

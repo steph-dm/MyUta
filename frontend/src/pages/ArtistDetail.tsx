@@ -53,39 +53,42 @@ export default function ArtistDetail() {
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {t("detail.back")}
         </Link>
       </Button>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">{artist.name}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t("card.songs", { count: artist.songCount })} ·{" "}
-            {t("reviews:count", { count: artist.reviewCount })}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <FavoriteButton
-            active={artist.isFavorite}
-            onToggle={(f) => favorite.artist(artist.id, f)}
-            className="h-9 w-9"
-          />
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-9 gap-1"
-            onClick={() => setRenaming(true)}
-          >
-            <Pencil className="h-4 w-4" aria-hidden="true" /> {t("card.edit")}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-9 gap-1 text-destructive"
-            onClick={() => setDeleting(true)}
-          >
-            <Trash2 className="h-4 w-4" aria-hidden="true" /> {t("delete.button")}
-          </Button>
-          <Button size="sm" className="h-9 gap-1" onClick={openLog}>
-            <Plus className="h-4 w-4" aria-hidden="true" /> {t("reviews:add")}
-          </Button>
+      <div className="obsidian-stage overflow-hidden rounded-[10px] border">
+        <div className="obsidian-beam" aria-hidden="true" />
+        <div className="p-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-[-0.025em]">{artist.name}</h1>
+            <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
+              {t("card.songs", { count: artist.songCount })} ·{" "}
+              {t("reviews:count", { count: artist.reviewCount })}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <FavoriteButton
+              active={artist.isFavorite}
+              onToggle={(f) => favorite.artist(artist.id, f)}
+              className="h-9 w-9"
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 gap-1.5"
+              onClick={() => setRenaming(true)}
+            >
+              <Pencil className="h-4 w-4" aria-hidden="true" /> {t("card.edit")}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 gap-1.5 text-[var(--k-danger-light)] hover:border-[var(--k-danger-ring)] hover:bg-[var(--k-danger-bg)]"
+              onClick={() => setDeleting(true)}
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" /> {t("delete.button")}
+            </Button>
+            <Button size="sm" className="h-9 gap-1.5" onClick={openLog}>
+              <Plus className="h-4 w-4" aria-hidden="true" /> {t("reviews:add")}
+            </Button>
+          </div>
         </div>
       </div>
       {artist.songs.length === 0 ? (

@@ -8,7 +8,14 @@ import { BAND_HEX, MACHINES, scoreBand } from "./machines";
 const W = 460;
 const H = 280;
 const FONT =
-  'system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif';
+  'Inter, system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif';
+const MONO = '"JetBrains Mono", "Cascadia Mono", ui-monospace, Consolas, monospace';
+
+const MACHINE_PILL: Record<MachineType, { bg: string; fg: string; border: string }> = {
+  DAM: { bg: "#1c203d", fg: "#9da7ff", border: "rgba(130, 143, 255, 0.45)" },
+  JOYSOUND: { bg: "#271c12", fg: "#f0ae76", border: "rgba(229, 153, 92, 0.45)" },
+  KSTAGE: { bg: "#11241a", fg: "#4cc38a", border: "rgba(39, 166, 68, 0.45)" },
+};
 
 export interface ScoreCardData {
   score: number;
@@ -63,12 +70,20 @@ function badge(
   y: number,
   bg: string,
   fg: string,
+  border?: string,
+  fontFamily = FONT,
 ): number {
-  ctx.font = `bold 11px ${FONT}`;
+  ctx.font = `600 11px ${fontFamily}`;
   const w = ctx.measureText(text).width + 18;
   ctx.fillStyle = bg;
   roundRect(ctx, x, y, w, 20, 10);
   ctx.fill();
+  if (border) {
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 1;
+    roundRect(ctx, x + 0.5, y + 0.5, w - 1, 19, 9.5);
+    ctx.stroke();
+  }
   ctx.fillStyle = fg;
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
@@ -88,30 +103,48 @@ export async function shareScoreCard(review: ScoreCardData, text: ScoreCardText)
   const machine = MACHINES[review.machineType];
   const color = BAND_HEX[scoreBand(review.score, review.machineType)];
 
-  const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, "#0c0820");
-  bg.addColorStop(1, "#1e1252");
+  // Linear · Obsidian stage backdrop
+  const bg = ctx.createRadialGradient(W * 0.5, 0, 12, W * 0.5, H * 0.35, W * 0.85);
+  bg.addColorStop(0, "#1c1f3a");
+  bg.addColorStop(0.5, "#0b0c10");
+  bg.addColorStop(1, "#010102");
   ctx.fillStyle = bg;
-  roundRect(ctx, 0, 0, W, H, 16);
+  roundRect(ctx, 0, 0, W, H, 12);
   ctx.fill();
 
-  ctx.fillStyle = "#c4b5fd";
-  ctx.font = `bold 12px ${FONT}`;
+  // Outer 1px obsidian hairline & 2px top lavender beam
+  ctx.strokeStyle = "#23252a";
+  ctx.lineWidth = 1;
+  roundRect(ctx, 0.5, 0.5, W - 1, H - 1, 12);
+  ctx.stroke();
+
+  const beam = ctx.createLinearGradient(W * 0.12, 0, W * 0.88, 0);
+  beam.addColorStop(0, "rgba(130,143,255,0)");
+  beam.addColorStop(0.5, "rgba(130,143,255,0.65)");
+  beam.addColorStop(1, "rgba(130,143,255,0)");
+  ctx.fillStyle = beam;
+  ctx.fillRect(W * 0.12, 0, W * 0.76, 2);
+
+  ctx.fillStyle = "#828fff";
+  ctx.font = `600 12px ${FONT}`;
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
-  ctx.fillText("マイウタ", W - 24, 30);
+  ctx.fillText("◆ マイウタ", W - 24, 28);
 
   const cx = 95;
   const cy = 135;
   ctx.beginPath();
   ctx.arc(cx, cy, 60, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(0,0,0,0.5)";
+  ctx.fillStyle = "#0f1011";
   ctx.fill();
+  ctx.strokeStyle = "#23252a";
+  ctx.lineWidth = 1;
+  ctx.stroke();
   ctx.beginPath();
   ctx.arc(
     cx,
     cy,
-    56,
+    55,
     -Math.PI / 2,
     -Math.PI / 2 + (Math.PI * 2 * Math.min(review.score, 100)) / 100,
   );
@@ -119,8 +152,8 @@ export async function shareScoreCard(review: ScoreCardData, text: ScoreCardText)
   ctx.lineWidth = 5;
   ctx.lineCap = "round";
   ctx.stroke();
-  ctx.fillStyle = "#fff";
-  ctx.font = `bold 26px ${FONT}`;
+  ctx.fillStyle = "#f7f8f8";
+  ctx.font = `600 24px ${MONO}`;
   ctx.textAlign = "center";
   ctx.fillText(review.score.toFixed(3), cx, cy);
 
@@ -128,15 +161,16 @@ export async function shareScoreCard(review: ScoreCardData, text: ScoreCardText)
   const maxW = W - x - 24;
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.fillStyle = "#f1f5f9";
-  ctx.font = `bold 20px ${FONT}`;
+  ctx.fillStyle = "#f7f8f8";
+  ctx.font = `600 20px ${FONT}`;
   ctx.fillText(fit(ctx, review.song.title, maxW), x, 92);
-  ctx.fillStyle = "#94a3b8";
+  ctx.fillStyle = "#8a8f98";
   ctx.font = `13px ${FONT}`;
   ctx.fillText(fit(ctx, review.song.artist.name, maxW), x, 120);
 
   let bx = x;
-  bx += badge(ctx, machine.label, bx, 146, machine.hex, "#fff") + 5;
+  const pill = MACHINE_PILL[review.machineType];
+  bx += badge(ctx, machine.label, bx, 146, pill.bg, pill.fg, pill.border, MONO) + 5;
   if (review.keyChange) {
     bx +=
       badge(
@@ -144,43 +178,47 @@ export async function shareScoreCard(review: ScoreCardData, text: ScoreCardText)
         `${review.keyChange > 0 ? "+" : ""}${review.keyChange}`,
         bx,
         146,
-        "#334155",
-        "#e2e8f0",
+        "#18191a",
+        "#d0d6e0",
+        "#34343a",
+        MONO,
       ) + 5;
   }
   for (const g of review.song.genres) {
     const label = text.genreLabel(g);
-    ctx.font = `bold 11px ${FONT}`;
+    ctx.font = `600 11px ${FONT}`;
     if (bx + ctx.measureText(label).width + 18 > W - 20) break;
-    bx += badge(ctx, label, bx, 146, GENRE_HEX[g].bg, GENRE_HEX[g].text) + 4;
+    bx += badge(ctx, label, bx, 146, GENRE_HEX[g].bg, GENRE_HEX[g].text, "#23252a") + 4;
   }
 
   const fy = H - 26;
   ctx.textBaseline = "middle";
-  ctx.fillStyle = "#64748b";
-  ctx.font = `11px ${FONT}`;
+  ctx.fillStyle = "#8a8f98";
+  ctx.font = `11px ${MONO}`;
   ctx.fillText(formatDay(review.date), 24, fy);
   if (text.userName || text.userEmail) {
-    const name = text.userName || (text.userEmail ?? "").split("@")[0]!;
+    const rawName = text.userName || (text.userEmail ?? "").split("@")[0]!;
+    ctx.font = `11px ${FONT}`;
+    const name = fit(ctx, rawName, 160);
     const w = ctx.measureText(name).width + 21;
     const sx = (W - w) / 2;
-    ctx.fillStyle = avatarColor(name).hex;
+    ctx.fillStyle = avatarColor(rawName).hex;
     ctx.beginPath();
     ctx.arc(sx + 8, fy, 8, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#fff";
     ctx.font = `bold 7px ${FONT}`;
     ctx.textAlign = "center";
-    ctx.fillText(initials(name), sx + 8, fy + 1);
+    ctx.fillText(initials(rawName), sx + 8, fy + 1);
     ctx.textAlign = "left";
-    ctx.fillStyle = "#94a3b8";
+    ctx.fillStyle = "#d0d6e0";
     ctx.font = `11px ${FONT}`;
     ctx.fillText(name, sx + 21, fy);
   }
   ctx.textAlign = "right";
-  ctx.fillStyle = "#6d63a8";
-  ctx.font = `bold 10px ${FONT}`;
-  ctx.fillText(text.site ?? window.location.host, W - 24, fy);
+  ctx.fillStyle = "#7a7fad";
+  ctx.font = `600 10px ${MONO}`;
+  ctx.fillText(fit(ctx, text.site ?? window.location.host, 120), W - 24, fy);
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) return;

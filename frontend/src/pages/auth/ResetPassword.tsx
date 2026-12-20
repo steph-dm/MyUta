@@ -52,7 +52,7 @@ export default function ResetPassword() {
     <AuthShell
       title={t("reset.title")}
       footer={
-        <Link to="/login" className="text-primary hover:underline">
+        <Link to="/login" className="text-[var(--k-primary-light)] hover:underline">
           {t("forgot.back")}
         </Link>
       }

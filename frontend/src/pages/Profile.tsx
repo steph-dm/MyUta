@@ -3,6 +3,7 @@ import { GoogleControl, useMethods } from "@/components/auth/Google";
 import { Link } from "react-router-dom";
 import { useQuery } from "@apollo/client";
 import { useTranslation } from "react-i18next";
+import { History } from "lucide-react";
 import { DASHBOARD, REVIEWS } from "@/graphql/reviews";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import UserAvatar from "@/components/ui/user-avatar";
@@ -38,42 +39,59 @@ export default function Profile() {
   });
 
   return (
-    <div className="space-y-6">
-      <Card>
+    <div className="space-y-5">
+      <Card className="obsidian-stage overflow-hidden">
+        <div className="obsidian-beam" aria-hidden="true" />
         <CardContent className="flex flex-col sm:flex-row items-center gap-4 pt-6">
           <UserAvatar name={user.name} email={user.email} size="lg" />
-          <div className="text-center sm:text-left">
-            <h1 className="text-2xl font-bold break-all">{user.name}</h1>
-            <p className="text-muted-foreground break-all">{user.email}</p>
-            <p className="text-sm text-muted-foreground">{t("memberSince", { date: since })}</p>
+          <div className="text-center sm:text-left min-w-0">
+            <h1 className="text-2xl font-semibold tracking-[-0.025em] break-all">{user.name}</h1>
+            <p className="text-sm text-muted-foreground break-all">{user.email}</p>
+            <p className="mt-1 font-mono text-xs text-muted-foreground">
+              {t("memberSince", { date: since })}
+            </p>
           </div>
         </CardContent>
       </Card>
 
       {s && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
+        <div
+          className={
+            s.machineStats.length === 0
+              ? "grid grid-cols-2 gap-3"
+              : "grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3"
+          }
+        >
           <Card>
-            <CardHeader className="p-3 sm:p-4">
-              <CardDescription>{t("stats.totalReviews")}</CardDescription>
-              <CardTitle className="text-2xl tabular-nums">{s.totalReviews}</CardTitle>
+            <CardHeader className="p-3.5 sm:p-4">
+              <CardDescription className="text-[11px] font-semibold uppercase tracking-[0.06em]">
+                {t("stats.totalReviews")}
+              </CardDescription>
+              <CardTitle className="font-mono text-2xl font-semibold tabular-nums">
+                {s.totalReviews}
+              </CardTitle>
             </CardHeader>
           </Card>
           <Card>
-            <CardHeader className="p-3 sm:p-4">
-              <CardDescription>{t("stats.library")}</CardDescription>
-              <CardTitle className="text-base">
+            <CardHeader className="p-3.5 sm:p-4">
+              <CardDescription className="text-[11px] font-semibold uppercase tracking-[0.06em]">
+                {t("stats.library")}
+              </CardDescription>
+              <CardTitle className="text-sm font-semibold">
                 {t("stats.libraryValue", { songs: s.totalSongs, artists: s.totalArtists })}
               </CardTitle>
             </CardHeader>
           </Card>
           {s.machineStats.map((m) => (
             <Card key={m.machineType}>
-              <CardHeader className="p-3 sm:p-4">
-                <CardDescription className="flex flex-wrap items-center gap-1">
+              <CardHeader className="p-3.5 sm:p-4">
+                <CardDescription className="flex flex-wrap items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.04em]">
                   {t("stats.average")}{" "}
-                  <MachineBadge type={m.machineType} className="text-xs px-2 py-0" />
+                  <MachineBadge type={m.machineType} className="text-[10px] px-1.5 py-0" />
                 </CardDescription>
-                <CardTitle className="text-2xl tabular-nums">{m.averageScore.toFixed(3)}</CardTitle>
+                <CardTitle className="font-mono text-2xl font-semibold tabular-nums">
+                  {m.averageScore.toFixed(3)}
+                </CardTitle>
               </CardHeader>
             </Card>
           ))}
@@ -82,7 +100,8 @@ export default function Profile() {
 
       <Card>
         <CardHeader>
-          <CardTitle as="h2" className="text-lg">
+          <CardTitle as="h2" className="text-base flex items-center gap-2">
+            <History className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             {t("recent.title")}
           </CardTitle>
           <CardDescription>{t("recent.description")}</CardDescription>
@@ -97,21 +116,25 @@ export default function Profile() {
               {(recent?.reviews.items ?? []).map((r) => (
                 <li
                   key={r.id}
-                  className="flex items-center justify-between gap-2 p-3 rounded-lg bg-muted/50"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2.5 rounded-lg border border-border bg-raised/60 transition-colors hover:border-[var(--k-border-strong)]"
                 >
                   <div className="min-w-0">
                     <Link
                       to={`/songs/${r.song.id}`}
-                      className="font-medium text-sm hover:underline block truncate min-h-6 leading-6"
+                      className="font-medium text-sm hover:text-[var(--k-primary-light)] hover:underline block truncate min-h-6 leading-6"
                     >
                       {r.song.title}
                     </Link>
-                    <p className="text-xs text-muted-foreground truncate">
-                      {r.song.artist.name} · {formatDay(r.date)}
+                    <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-1.5">
+                      <span className="truncate">{r.song.artist.name}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono tabular-nums whitespace-nowrap">
+                        {formatDay(r.date)}
+                      </span>
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <MachineBadge type={r.machineType} className="text-xs" />
+                    <MachineBadge type={r.machineType} className="text-[11px]" />
                     <ScoreBadge
                       score={r.score}
                       machine={r.machineType}

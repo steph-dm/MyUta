@@ -28,7 +28,20 @@ window.setTimeout(() => sessionStorage.removeItem("myuta-chunk-reload"), 10_000)
 
 function ThemedToaster() {
   const { theme } = useTheme();
-  return <Toaster richColors position="top-right" theme={theme} />;
+  return (
+    <Toaster
+      richColors
+      position="top-right"
+      theme={theme}
+      toastOptions={{
+        classNames: {
+          toast:
+            "!rounded-[10px] !border !border-[var(--k-border-strong)] !bg-card !text-foreground !shadow-none obsidian-specular",
+          description: "!text-muted-foreground",
+        },
+      }}
+    />
+  );
 }
 
 createRoot(document.getElementById("root")!).render(

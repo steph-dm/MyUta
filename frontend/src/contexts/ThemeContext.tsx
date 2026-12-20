@@ -17,7 +17,7 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 const STORAGE_KEY = "theme";
-const META_COLORS: Record<Theme, string> = { light: "#fafafa", dark: "#121212" };
+const META_COLORS: Record<Theme, string> = { light: "#f7f8fa", dark: "#010102" };
 
 /** Reads what public/theme-init.js already applied before the first paint. */
 function initialTheme(): Theme {

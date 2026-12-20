@@ -20,7 +20,7 @@ export default function Login() {
       footer={
         <>
           <p>
-            <Link to="/forgot-password" className="text-primary hover:underline">
+            <Link to="/forgot-password" className="text-[var(--k-primary-light)] hover:underline">
               {t("login.forgot")}
             </Link>
           </p>
@@ -28,7 +28,7 @@ export default function Login() {
             {t("login.noAccount")}{" "}
             <Link
               to={`/register${params.get("next") ? `?next=${encodeURIComponent(next)}` : ""}`}
-              className="text-primary hover:underline font-medium"
+              className="text-[var(--k-primary-light)] hover:underline font-medium"
             >
               {t("login.register")}
             </Link>

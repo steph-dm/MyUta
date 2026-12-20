@@ -6,7 +6,7 @@
     document.documentElement.classList.add(dark ? "dark" : "light");
     document
       .querySelector('meta[name="theme-color"]')
-      .setAttribute("content", dark ? "#121212" : "#fafafa");
+      .setAttribute("content", dark ? "#010102" : "#f7f8fa");
     var lng = localStorage.getItem("i18nextLng") || navigator.language || "en";
     document.documentElement.lang = lng.indexOf("ja") === 0 ? "ja" : "en";
   } catch (e) {

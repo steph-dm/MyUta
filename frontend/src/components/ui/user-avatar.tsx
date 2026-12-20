@@ -14,7 +14,7 @@ const UserAvatar = ({ name, email = "", size = "md", className }: UserAvatarProp
   <div
     aria-hidden="true"
     className={cn(
-      "rounded-full flex items-center justify-center text-white font-bold shadow-sm shrink-0",
+      "rounded-full border border-white/15 flex items-center justify-center text-white font-semibold shrink-0",
       sizes[size],
       avatarColor(name || email).className,
       className,

@@ -45,11 +45,11 @@ export default function AttachedImage({ file, status, message, canRead, onRead, 
     <div
       role="group"
       aria-label={t("photo.label")}
-      className="flex items-start gap-3 rounded-lg border bg-muted/30 p-3"
+      className="flex items-start gap-3 rounded-lg border border-border bg-raised/70 p-3"
     >
       {converting ? (
         <div
-          className="flex h-20 w-20 shrink-0 items-center justify-center rounded-md border bg-muted"
+          className="flex h-20 w-20 shrink-0 items-center justify-center rounded-md border border-border bg-control"
           aria-hidden="true"
         >
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -58,15 +58,17 @@ export default function AttachedImage({ file, status, message, canRead, onRead, 
         <img
           ref={imgRef}
           alt={t("photo.preview", { name: file.name })}
-          className="h-20 w-20 shrink-0 rounded-md object-cover border"
+          className="h-20 w-20 shrink-0 rounded-md object-cover border border-[var(--k-border-strong)]"
         />
       )}
       <div className="min-w-0 flex-1 space-y-1">
-        <p className="text-xs text-muted-foreground">{t("photo.label")}</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+          {t("photo.label")}
+        </p>
         <p className="text-sm font-medium truncate" title={file.name}>
           {file.name}
         </p>
-        <p className="text-xs text-muted-foreground tabular-nums">
+        <p className="font-mono text-xs text-muted-foreground tabular-nums">
           {formatSize(file.size, intlLocale())}
         </p>
         {status === "converting" && (
