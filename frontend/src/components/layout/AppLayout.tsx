@@ -187,10 +187,7 @@ export default function AppLayout() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <div
-        className="k-beam fixed inset-x-0 top-0 z-50 pointer-events-none"
-        aria-hidden="true"
-      />
+      <div className="k-beam fixed inset-x-0 top-0 z-50 pointer-events-none" aria-hidden="true" />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:rounded-md focus:border focus:border-border focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:text-foreground"
@@ -473,7 +470,9 @@ export default function AppLayout() {
         id="main"
         className={cn(
           "min-h-screen pt-14 lg:pt-0",
-          playerCurrent ? "pb-[calc(19rem+env(safe-area-inset-bottom))] sm:pb-28" : "pb-24 sm:pb-28",
+          playerCurrent
+            ? "pb-[calc(19rem+env(safe-area-inset-bottom))] sm:pb-28"
+            : "pb-24 sm:pb-28",
           isCollapsed ? "lg:ml-16" : "lg:ml-[228px]",
         )}
       >

@@ -324,6 +324,12 @@ code {
 }
 
 @media print {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
   :root,
   .dark,
   :root[data-theme="dark"],
@@ -343,6 +349,20 @@ code {
     --k-muted: #4b5563 !important;
     --k-border: #d1d5db !important;
     --k-border-strong: #9ca3af !important;
+    --k-border-control: #7c8498 !important;
+    --k-primary: #4c58bf !important;
+    --k-primary-light: #4c58bf !important;
+    --k-primary-tint: rgba(76, 88, 191, 0.08) !important;
+    --k-primary-ring: rgba(76, 88, 191, 0.32) !important;
+    --k-known: #19712f !important;
+    --k-known-text: #19712f !important;
+    --k-learn: #9e4b0e !important;
+    --k-learn-wash: rgba(158, 75, 14, 0.08) !important;
+    --k-learn-ring: rgba(158, 75, 14, 0.32) !important;
+    --k-danger: #b82935 !important;
+    --k-danger-light: #9b2222 !important;
+    --k-danger-bg: #fdecec !important;
+    --k-danger-ring: rgba(184, 41, 53, 0.32) !important;
     --k-beam-center: transparent !important;
     --k-stage-bg: #ffffff !important;
     --background: 0 0% 100% !important;

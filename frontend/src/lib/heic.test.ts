@@ -52,7 +52,9 @@ describe("downscaleImage", () => {
       return origCreate(tag);
     });
     try {
-      const large = new File([new Uint8Array(2 * 1024 * 1024)], "camera.png", { type: "image/png" });
+      const large = new File([new Uint8Array(2 * 1024 * 1024)], "camera.png", {
+        type: "image/png",
+      });
       const out = await downscaleImage(large, { maxDimension: 2048, minBytes: 1024 });
       expect(out.type).toBe("image/jpeg");
       expect(out.name).toBe("camera.jpg");
