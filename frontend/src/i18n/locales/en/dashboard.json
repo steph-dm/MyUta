@@ -22,5 +22,18 @@
   "issues": {
     "title": "Common issues",
     "description": "From the latest take of each song"
+  },
+  "ocrZero": {
+    "title": "Start faster with a result photo",
+    "desc": "Snap or share a DAM, JOYSOUND, or K-STAGE screenshot (HEIC supported). Photos stay local until you explicitly send one for OCR.",
+    "cta": "Read from photo"
+  },
+  "demo": {
+    "badge": "Read-only demo",
+    "bannerTitle": "Sample Karaoke Profile",
+    "title": "Guest Demo Dashboard",
+    "subtitle": "Preview how MyUta tracks DAM, JOYSOUND, and K-STAGE scores separately, flags stale below-goal songs, and links out for lyric vocabulary.",
+    "repertoireTitle": "Sample repertoire & goals",
+    "repertoireDesc": "Synthetic read-only data — create an account to log your own takes."
   }
 }

@@ -29,7 +29,8 @@
     "trend": "直近3回",
     "trendHint": "直近3回の平均と、その前の3回の比較",
     "trendNeedsData": "6回分の記録が必要です",
-    "add": "採点を記録"
+    "add": "採点を記録",
+    "lyricVocab": "歌詞の語彙"
   },
   "goal": {
     "title": "目標",
@@ -38,7 +39,8 @@
     "progress": "最高 {{best}} / 目標 {{target}}",
     "none": "目標なし",
     "achieved": "目標達成！",
-    "remove": "目標を削除"
+    "remove": "目標を削除",
+    "revisit": "再練習 · {{days}}日"
   },
   "form": {
     "title": "曲名",

@@ -6,6 +6,7 @@ import { pages } from "@/router-preload";
 
 const AppLayout = lazy(() => import("@/components/layout/AppLayout"));
 const Landing = lazy(pages.landing);
+const Demo = lazy(pages.demo);
 const Login = lazy(pages.login);
 const Register = lazy(pages.register);
 const ForgotPassword = lazy(pages.forgot);
@@ -24,6 +25,7 @@ const page = (el: ReactNode) => <Suspense fallback={<PageSkeleton />}>{el}</Susp
 
 export const router = createBrowserRouter([
   { path: "/", element: page(<Landing />) },
+  { path: "/demo", element: page(<Demo />) },
   { path: "/login", element: page(<Login />) },
   { path: "/register", element: page(<Register />) },
   { path: "/forgot-password", element: page(<ForgotPassword />) },

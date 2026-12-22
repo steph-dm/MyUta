@@ -2,9 +2,10 @@ import { useId, useState } from "react";
 import { useMutation } from "@apollo/client";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Target, Trophy, X } from "lucide-react";
+import { Clock, Target, Trophy, X } from "lucide-react";
 import { SET_SONG_GOAL } from "@/graphql/library";
 import type { MachineType } from "@/gql/graphql";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,6 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { trackEvent } from "@/lib/analytics";
 import { errorMessage } from "@/lib/errors";
 import { MACHINES } from "@/lib/machines";
+import { daysSinceDay } from "@/lib/songPolish";
 
 interface Goal {
   targetScore: number;
@@ -24,10 +26,14 @@ export default function GoalEditor({
   songId,
   machine,
   goal,
+  lastPerformedOn,
+  now,
 }: {
   songId: string;
   machine: MachineType;
   goal?: Goal;
+  lastPerformedOn?: string;
+  now?: Date;
 }) {
   const { t } = useTranslation("songs");
   const id = useId();
@@ -46,6 +52,9 @@ export default function GoalEditor({
   };
 
   const pct = goal && goal.bestScore ? Math.min(100, (goal.bestScore / goal.targetScore) * 100) : 0;
+  const staleDays =
+    goal && !goal.achieved && lastPerformedOn ? daysSinceDay(lastPerformedOn, now) : null;
+  const showRevisit = staleDays !== null && staleDays >= 30;
 
   return (
     <div className="flex flex-wrap items-center gap-2.5 rounded-lg border border-border bg-raised/60 px-3 py-2 text-sm">
@@ -77,6 +86,15 @@ export default function GoalEditor({
               style={{ width: `${pct}%`, backgroundColor: MACHINES[machine].hex }}
             />
           </div>
+          {showRevisit && (
+            <Badge
+              variant="outline"
+              className="gap-1 border-[var(--k-learn-ring)] bg-[var(--k-learn-wash)] text-[var(--k-learn)] text-[11px] font-mono tabular-nums"
+            >
+              <Clock className="h-3 w-3" aria-hidden="true" />
+              {t("goal.revisit", { days: staleDays })}
+            </Badge>
+          )}
         </>
       ) : (
         <span className="text-xs text-muted-foreground">{t("goal.none")}</span>

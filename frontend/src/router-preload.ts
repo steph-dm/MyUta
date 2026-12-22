@@ -1,6 +1,7 @@
 /** Lazy page modules, shared by the router and the hover preloading in the navigation. */
 export const pages = {
   landing: () => import("@/pages/Landing"),
+  demo: () => import("@/pages/Demo"),
   login: () => import("@/pages/auth/Login"),
   register: () => import("@/pages/auth/Register"),
   forgot: () => import("@/pages/auth/ForgotPassword"),

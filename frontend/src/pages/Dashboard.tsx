@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@apollo/client";
 import { useTranslation } from "react-i18next";
-import { CalendarDays, Mic2, Plus } from "lucide-react";
+import { CalendarDays, Camera, Mic2, Plus } from "lucide-react";
 import { DASHBOARD } from "@/graphql/reviews";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,7 +39,7 @@ export default function Dashboard() {
     return (
       <Card className="obsidian-stage overflow-hidden">
         <div className="k-beam" aria-hidden="true" />
-        <CardContent className="flex flex-col items-center py-16 text-center">
+        <CardContent className="flex flex-col items-center py-14 px-6 text-center">
           <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-xl border border-[var(--k-primary-ring)] bg-[var(--k-primary-tint)] text-[var(--k-primary-light)]">
             <Mic2 className="h-7 w-7" aria-hidden="true" />
           </div>
@@ -47,10 +47,23 @@ export default function Dashboard() {
             {t("welcome", { name: user?.name ?? "" })}
           </h1>
           <p className="text-sm text-muted-foreground mb-6 max-w-md">{t("startReviewing")}</p>
-          <Button onClick={openLog} className="gap-2">
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            {t("reviews:add")}
-          </Button>
+          <div className="mb-6 w-full max-w-md rounded-lg border border-border bg-card/80 p-4 text-left space-y-2">
+            <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <Camera className="h-4 w-4 text-[var(--k-primary-light)]" aria-hidden="true" />
+              {t("ocrZero.title")}
+            </p>
+            <p className="text-xs text-muted-foreground leading-relaxed">{t("ocrZero.desc")}</p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <Button onClick={openLog} className="gap-2 min-h-11">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {t("reviews:add")}
+            </Button>
+            <Button variant="outline" onClick={openLog} className="gap-2 min-h-11">
+              <Camera className="h-4 w-4" aria-hidden="true" />
+              {t("ocrZero.cta")}
+            </Button>
+          </div>
         </CardContent>
         {logDialog}
       </Card>

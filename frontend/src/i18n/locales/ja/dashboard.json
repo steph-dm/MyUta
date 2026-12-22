@@ -22,5 +22,18 @@
   "issues": {
     "title": "よくある課題",
     "description": "各曲の最新の採点から"
+  },
+  "ocrZero": {
+    "title": "結果の写真からかんたん記録",
+    "desc": "DAM・JOYSOUND・K-STAGEのスクリーンショットや写真（HEIC対応）を添付できます。明示的に送信するまで画像は端末内にとどまります。",
+    "cta": "写真から読み取る"
+  },
+  "demo": {
+    "badge": "閲覧専用デモ",
+    "bannerTitle": "サンプルプロフィール",
+    "title": "ゲストデモ・ダッシュボード",
+    "subtitle": "DAM・JOYSOUND・K-STAGEの別管理、30日未練習の目標未達ソング通知、歌詞語彙リンクを閲覧専用で体験できます。",
+    "repertoireTitle": "サンプルレパートリー・目標",
+    "repertoireDesc": "閲覧専用のサンプルデータです。自分の採点を記録するにはアカウントを作成してください。"
   }
 }

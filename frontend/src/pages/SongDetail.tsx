@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@apollo/client";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Music, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, ExternalLink, Music, Pencil, Plus, Trash2 } from "lucide-react";
 import { SONG } from "@/graphql/library";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,6 +24,7 @@ import MachineStatsGrid from "@/components/songs/MachineStatsGrid";
 import ReviewsTable from "@/components/reviews/ReviewsTable";
 import { useFavorite } from "@/hooks/useFavorite";
 import { groupByMachine } from "@/lib/machines";
+import { lyricVocabUrl } from "@/lib/songPolish";
 
 const LogReviewDialog = lazy(() => import("@/components/reviews/LogReviewDialog"));
 const ScoreChart = lazy(() =>
@@ -66,6 +67,7 @@ export default function SongDetail() {
 
   const groups = groupByMachine(song.reviews);
   const goals = new Map(song.goals.map((g) => [g.machineType, g]));
+  const vocabHref = lyricVocabUrl(song.title);
 
   return (
     <div className="space-y-6">
@@ -121,6 +123,14 @@ export default function SongDetail() {
               <Button size="sm" className="h-9 gap-1.5" onClick={openLog}>
                 <Plus className="h-4 w-4" aria-hidden="true" /> {t("detail.add")}
               </Button>
+              {vocabHref && (
+                <Button variant="outline" size="sm" className="h-9 gap-1.5" asChild>
+                  <a href={vocabHref} target="_blank" rel="noopener noreferrer">
+                    {t("detail.lyricVocab")}
+                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                </Button>
+              )}
             </div>
           </div>
         </CardHeader>
@@ -140,7 +150,15 @@ export default function SongDetail() {
             headingAs="h2"
           >
             <div className="space-y-4">
-              <GoalEditor songId={song.id} machine={type} goal={goals.get(type)} />
+              <GoalEditor
+                songId={song.id}
+                machine={type}
+                goal={goals.get(type)}
+                lastPerformedOn={items.reduce<string | undefined>(
+                  (max, r) => (!max || r.date > max ? r.date : max),
+                  undefined,
+                )}
+              />
               {items.length > 0 && (
                 <>
                   <MachineStatsGrid

@@ -29,7 +29,8 @@
     "trend": "Last 3",
     "trendHint": "Average of the last 3 takes compared with the 3 before",
     "trendNeedsData": "6 takes needed",
-    "add": "Log a take"
+    "add": "Log a take",
+    "lyricVocab": "Lyric vocab"
   },
   "goal": {
     "title": "Goal",
@@ -38,7 +39,8 @@
     "progress": "Best {{best}} / goal {{target}}",
     "none": "No goal",
     "achieved": "Goal reached!",
-    "remove": "Remove goal"
+    "remove": "Remove goal",
+    "revisit": "Revisit · {{days}}d"
   },
   "form": {
     "title": "Title",

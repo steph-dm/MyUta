@@ -66,6 +66,9 @@ export default function Landing() {
                 <Link to="/register">{t("landing.hero.cta")}</Link>
               </Button>
               <Button variant="outline" size="lg" asChild>
+                <Link to="/demo">{t("landing.hero.demo")}</Link>
+              </Button>
+              <Button variant="ghost" size="lg" asChild>
                 <Link to="/login">{t("landing.nav.signIn")}</Link>
               </Button>
             </div>
