@@ -19,10 +19,14 @@ export function useLanguageSwitch() {
   const setLanguage = useCallback(
     (lng: AppLanguage) => {
       if (lng === current) return;
-      void i18n.changeLanguage(lng);
+      void i18n.changeLanguage(lng).catch((err: unknown) => {
+        console.warn("language_change_failed", { lng, error: String(err) });
+      });
       trackEvent({ name: "change_language", data: { language: lng } });
       if (user) {
-        void updateProfile({ variables: { input: { language: lng } } }).catch(() => undefined);
+        void updateProfile({ variables: { input: { language: lng } } }).catch((err: unknown) => {
+          console.warn("language_profile_persist_failed", { lng, error: String(err) });
+        });
       }
     },
     [current, i18n, updateProfile, user],

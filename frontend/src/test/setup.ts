@@ -39,4 +39,13 @@ afterEach(async () => {
   if (!browser) return;
   const { cleanup } = await import("@testing-library/react");
   cleanup();
+  const { default: i18n } = await import("@/i18n");
+  if (i18n.resolvedLanguage !== "en" || document.documentElement.lang !== "en") {
+    await i18n.changeLanguage("en");
+  }
+  try {
+    localStorage.removeItem("i18nextLng");
+  } catch {
+    // storage unavailable
+  }
 });
