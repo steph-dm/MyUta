@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -157,9 +158,11 @@ func (s *DataService) Export(ctx context.Context, format string) (*ExportFile, e
 	}
 }
 
+var csvFormulaRe = regexp.MustCompile("^(?:[\t\r\n]|[ \t\r\n\f\v\u3000]*[=+\\-@\uFF1D\uFF0B\uFF0D\uFF20])")
+
 // csvSafe stops spreadsheet programs from running cell contents as formulas.
 func csvSafe(s string) string {
-	if s != "" && strings.ContainsRune("=+-@\t\r\n", rune(s[0])) {
+	if s != "" && csvFormulaRe.MatchString(s) {
 		return "'" + s
 	}
 	return s
@@ -167,7 +170,7 @@ func csvSafe(s string) string {
 
 // csvUnsafe reverses csvSafe on import.
 func csvUnsafe(s string) string {
-	if len(s) > 1 && s[0] == '\'' && strings.ContainsRune("=+-@\t\r\n", rune(s[1])) {
+	if len(s) > 1 && s[0] == '\'' && csvFormulaRe.MatchString(s[1:]) {
 		return s[1:]
 	}
 	return s
@@ -293,7 +296,11 @@ func (s *DataService) Import(ctx context.Context, filename string, file io.Reade
 		}
 		counts := map[[32]byte]int{}
 		for i := range existing {
-			counts[takeKey(&existing[i])]++
+			k, kerr := takeKey(&existing[i])
+			if kerr != nil {
+				return kerr
+			}
+			counts[k]++
 		}
 		for i, name := range doc.EmptyArtists {
 			clean, e := validator.ArtistName(name)
@@ -327,7 +334,10 @@ func (s *DataService) Import(ctx context.Context, filename string, file io.Reade
 			}
 			rev.CreatedAt = row.created.UTC()
 			rev.Issues = nonNil(rev.Issues)
-			key := takeKey(rev)
+			key, kerr := takeKey(rev)
+			if kerr != nil {
+				return kerr
+			}
 			if counts[key] > 0 {
 				counts[key]--
 				res.ReviewsDuplicate++
@@ -402,9 +412,12 @@ func (s *DataService) Import(ctx context.Context, filename string, file io.Reade
 }
 
 // Count equal observations, independent of generated IDs and import time.
-func takeKey(r *storage.Review) [32]byte {
-	data, _ := json.Marshal([]any{r.SongID, scalar.FormatDate(r.PerformedOn), r.Score, r.MachineType, r.KeyChange, r.Variant, nonNil(r.Issues), r.Notes, r.Details})
-	return sha256.Sum256(data)
+func takeKey(r *storage.Review) ([32]byte, error) {
+	data, err := json.Marshal([]any{r.SongID, scalar.FormatDate(r.PerformedOn), r.Score, r.MachineType, r.KeyChange, r.Variant, nonNil(r.Issues), r.Notes, r.Details})
+	if err != nil {
+		return [32]byte{}, err
+	}
+	return sha256.Sum256(data), nil
 }
 
 func validateImportRow(r importReview, now time.Time) (*cleanSong, ReviewInput, *RowError) {

@@ -3,20 +3,71 @@ package service
 import (
 	"bytes"
 	"errors"
+	"math"
 	"testing"
+	"time"
 
 	"github.com/steph-dm/MyUta/backend/internal/apperror"
 	"github.com/steph-dm/MyUta/backend/internal/config"
+	"github.com/steph-dm/MyUta/backend/internal/domain"
+	"github.com/steph-dm/MyUta/backend/internal/storage"
 )
 
 func TestCSVFormulaProtection(t *testing.T) {
-	for _, s := range []string{"=HYPERLINK(\"x\")", "+1", "-2 key", "@SUM(A1)", "plain"} {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"", ""},
+		{"plain text", "plain text"},
+		{"アイドル", "アイドル"},
+		{"𠮟る", "𠮟る"},
+		{"=1+1", "'=1+1"},
+		{"+SUM(A1)", "'+SUM(A1)"},
+		{"-2+3", "'-2+3"},
+		{"@cmd", "'@cmd"},
+		{"\t=1+1", "'\t=1+1"},
+		{"\r=1+1", "'\r=1+1"},
+		{"\n=1+1", "'\n=1+1"},
+		{" =1+1", "' =1+1"},
+		{"   +cmd", "'   +cmd"},
+		{"  -100", "'  -100"},
+		{" @calc", "' @calc"},
+		{"\t\tplain", "'\t\tplain"},
+		{"＝1+1", "'＝1+1"},
+		{"＋SUM(A1)", "'＋SUM(A1)"},
+		{"－2+3", "'－2+3"},
+		{"＠cmd", "'＠cmd"},
+		{" ＝1+1", "' ＝1+1"},
+		{"   ＠cmd", "'   ＠cmd"},
+		{"\u3000＝1+1", "'\u3000＝1+1"},
+		{"  normal", "  normal"},
+		{"a=b", "a=b"},
+	}
+	for _, tc := range cases {
+		if got := csvSafe(tc.in); got != tc.want {
+			t.Errorf("csvSafe(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+		if got := csvUnsafe(csvSafe(tc.in)); got != tc.in {
+			t.Errorf("round trip %q -> %q", tc.in, got)
+		}
+	}
+	for _, s := range []string{"=HYPERLINK(\"x\")", "+1", "-2 key", "@SUM(A1)", "plain", " ＝cmd", "\u3000＋1"} {
 		if got := csvUnsafe(csvSafe(s)); got != s {
 			t.Errorf("round trip %q -> %q", s, got)
 		}
 	}
-	if csvSafe("=1+1") != "'=1+1" {
-		t.Error("formula not neutralised")
+}
+
+func TestTakeKeyRejectsUnmarshalableScore(t *testing.T) {
+	rev := &storage.Review{
+		SongID:      "s1",
+		PerformedOn: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+		Score:       math.NaN(),
+		MachineType: domain.MachineDAM,
+	}
+	if _, err := takeKey(rev); err == nil {
+		t.Fatal("expected takeKey to return error for NaN score")
 	}
 }
 
