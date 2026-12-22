@@ -3,10 +3,12 @@
   try {
     var saved = localStorage.getItem("theme");
     var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
-    document.documentElement.classList.add(dark ? "dark" : "light");
+    var theme = dark ? "dark" : "light";
+    document.documentElement.classList.add(theme);
+    document.documentElement.dataset.theme = theme;
     document
       .querySelector('meta[name="theme-color"]')
-      .setAttribute("content", dark ? "#010102" : "#f7f8fa");
+      .setAttribute("content", dark ? "#010102" : "#f6f7f9");
     var lng = localStorage.getItem("i18nextLng") || navigator.language || "en";
     document.documentElement.lang = lng.indexOf("ja") === 0 ? "ja" : "en";
   } catch (e) {

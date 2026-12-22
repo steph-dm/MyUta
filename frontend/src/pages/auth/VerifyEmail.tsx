@@ -42,7 +42,7 @@ export default function VerifyEmail() {
         role={typeof state === "object" ? "alert" : "status"}
         className={
           state === "done"
-            ? "rounded-md border border-[var(--k-known-ring)] bg-[var(--k-known-tint)] p-3 text-sm text-[var(--k-known)]"
+            ? "rounded-md border border-[var(--k-known-ring)] bg-[var(--k-known-tint)] p-3 text-sm text-[var(--k-known-text)]"
             : typeof state === "object"
               ? "rounded-md border border-[var(--k-danger-ring)] bg-[var(--k-danger-bg)] p-3 text-sm text-[var(--k-danger-light)]"
               : "text-sm text-muted-foreground"

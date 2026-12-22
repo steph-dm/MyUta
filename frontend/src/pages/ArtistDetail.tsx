@@ -54,7 +54,7 @@ export default function ArtistDetail() {
         </Link>
       </Button>
       <div className="obsidian-stage overflow-hidden rounded-[10px] border">
-        <div className="obsidian-beam" aria-hidden="true" />
+        <div className="k-beam" aria-hidden="true" />
         <div className="p-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold tracking-[-0.025em]">{artist.name}</h1>

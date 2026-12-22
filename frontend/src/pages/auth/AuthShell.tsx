@@ -19,7 +19,7 @@ export default function AuthShell({
   const { t } = useTranslation();
   return (
     <main className="relative flex min-h-screen flex-col items-center justify-center bg-background p-4 pt-16">
-      <div className="obsidian-beam fixed inset-x-0 top-0 pointer-events-none" aria-hidden="true" />
+      <div className="k-beam fixed inset-x-0 top-0 pointer-events-none" aria-hidden="true" />
       <div className="absolute top-4 right-4 flex items-center gap-2.5">
         <LanguageSelector />
         <ThemeToggle />
@@ -32,7 +32,7 @@ export default function AuthShell({
         </span>
       </Link>
       <Card className="relative w-full max-w-md overflow-hidden border-[var(--k-border-strong)]">
-        <div className="obsidian-beam" aria-hidden="true" />
+        <div className="k-beam" aria-hidden="true" />
         <CardHeader className="space-y-1.5 text-center pt-6">
           <CardTitle as="h1" className="text-xl font-semibold tracking-[-0.02em]">
             {title}

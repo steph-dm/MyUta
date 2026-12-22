@@ -75,7 +75,7 @@ export default function SongDetail() {
         </Link>
       </Button>
       <Card className="obsidian-stage overflow-hidden">
-        <div className="obsidian-beam" aria-hidden="true" />
+        <div className="k-beam" aria-hidden="true" />
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">

@@ -17,7 +17,8 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 const STORAGE_KEY = "theme";
-const META_COLORS: Record<Theme, string> = { light: "#f7f8fa", dark: "#010102" };
+const META_COLORS: Record<Theme, string> = { light: "#f6f7f9", dark: "#010102" };
+let pendingThemeRaf: number | null = null;
 
 /** Reads what public/theme-init.js already applied before the first paint. */
 function initialTheme(): Theme {
@@ -34,12 +35,27 @@ function initialTheme(): Theme {
 
 export function applyTheme(theme: Theme) {
   const root = document.documentElement;
+  root.classList.add("theme-switching");
   root.classList.remove("light", "dark");
   root.classList.add(theme);
+  root.dataset.theme = theme;
   // The browser UI colour follows the in-app switch, not only the OS setting.
   document
     .querySelectorAll('meta[name="theme-color"]')
     .forEach((m) => m.setAttribute("content", META_COLORS[theme]));
+  // Force style flush while transitions are disabled, then restore transitions next frame.
+  void root.offsetWidth;
+  if (pendingThemeRaf !== null && typeof cancelAnimationFrame === "function") {
+    cancelAnimationFrame(pendingThemeRaf);
+  }
+  if (typeof requestAnimationFrame === "function") {
+    pendingThemeRaf = requestAnimationFrame(() => {
+      pendingThemeRaf = null;
+      root.classList.remove("theme-switching");
+    });
+  } else {
+    root.classList.remove("theme-switching");
+  }
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

@@ -39,7 +39,7 @@ export default function MachineStatsGrid({ scores, accent }: { scores: number[];
     {
       icon: (
         <TrendIcon
-          className={`h-4 w-4 ${s.trend === null ? "text-muted-foreground" : s.trend >= 0 ? "text-[var(--k-known)]" : "text-[var(--k-danger-light)]"}`}
+          className={`h-4 w-4 ${s.trend === null ? "text-muted-foreground" : s.trend >= 0 ? "text-[var(--k-known-text)]" : "text-[var(--k-danger-light)]"}`}
           aria-hidden="true"
         />
       ),

@@ -41,7 +41,7 @@ export default function Profile() {
   return (
     <div className="space-y-5">
       <Card className="obsidian-stage overflow-hidden">
-        <div className="obsidian-beam" aria-hidden="true" />
+        <div className="k-beam" aria-hidden="true" />
         <CardContent className="flex flex-col sm:flex-row items-center gap-4 pt-6">
           <UserAvatar name={user.name} email={user.email} size="lg" />
           <div className="text-center sm:text-left min-w-0">

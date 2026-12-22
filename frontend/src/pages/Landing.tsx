@@ -23,7 +23,7 @@ export default function Landing() {
   if (user) return <Navigate to="/dashboard" replace />;
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
-      <div className="obsidian-beam" aria-hidden="true" />
+      <div className="k-beam" aria-hidden="true" />
       <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3 px-5 py-2.5">
           <Link to="/" className="flex items-center gap-2.5">

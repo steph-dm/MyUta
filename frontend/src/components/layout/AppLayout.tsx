@@ -21,6 +21,7 @@ import { ErrorBoundary } from "@/components/shared/chrome";
 import ReauthDialog from "@/components/auth/ReauthDialog";
 import FloatingPlayer from "@/components/player/FloatingPlayer";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePlayer } from "@/contexts/PlayerContext";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { preloadRoute } from "@/router-preload";
 import { cn } from "@/lib/utils";
@@ -53,6 +54,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
 export default function AppLayout() {
   const { t } = useTranslation(["common", "reviews", "artists"]);
   const { user, logout } = useAuth();
+  const { current: playerCurrent } = usePlayer();
   const location = useLocation();
   const isLarge = useMediaQuery("(min-width: 1024px)");
   const isApple =
@@ -113,6 +115,7 @@ export default function AppLayout() {
     if (!drawerOpen || isLarge) return;
     drawerCloseRef.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === "Escape") closeDrawer();
     };
     window.addEventListener("keydown", onKeyDown);
@@ -121,6 +124,7 @@ export default function AppLayout() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
         if (
           !paletteOpen &&
@@ -184,7 +188,7 @@ export default function AppLayout() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <div
-        className="obsidian-beam fixed inset-x-0 top-0 z-50 pointer-events-none"
+        className="k-beam fixed inset-x-0 top-0 z-50 pointer-events-none"
         aria-hidden="true"
       />
       <a
@@ -206,7 +210,7 @@ export default function AppLayout() {
           <Button
             variant="outline"
             size="sm"
-            className="h-9 w-9 p-0"
+            className="h-11 w-11 p-0"
             onClick={() => setPaletteOpen(true)}
             aria-label={t("command.open")}
           >
@@ -216,7 +220,7 @@ export default function AppLayout() {
             ref={menuToggleRef}
             variant="ghost"
             size="sm"
-            className="h-9 w-9 p-0 text-foreground"
+            className="h-11 w-11 p-0 text-foreground"
             onClick={() => setDrawerOpen((o) => !o)}
             aria-expanded={drawerOpen}
             aria-controls="app-sidebar"
@@ -267,7 +271,7 @@ export default function AppLayout() {
               type="button"
               variant="ghost"
               size="sm"
-              className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
+              className="h-11 w-11 p-0 text-muted-foreground hover:text-foreground"
               onClick={closeDrawer}
               aria-label={t("actions.closeMenu")}
             >
@@ -360,7 +364,7 @@ export default function AppLayout() {
                 <span
                   className={cn(
                     "absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-card",
-                    online ? "bg-[var(--k-known-dot)]" : "bg-[var(--k-learn)]",
+                    online ? "bg-[var(--k-known)]" : "bg-[var(--k-learn)]",
                   )}
                   aria-hidden="true"
                 />
@@ -413,20 +417,22 @@ export default function AppLayout() {
           <button
             type="button"
             onClick={() => setCollapsed((c) => !c)}
-            className="absolute -right-3 top-9 inline-flex h-6 w-6 items-center justify-center rounded-full border border-[var(--k-border-strong)] bg-card text-muted-foreground hover:text-foreground hover:bg-surface4 transition-colors"
+            className="group absolute -right-[22px] top-12 inline-flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={isCollapsed ? t("actions.expandSidebar") : t("actions.collapseSidebar")}
           >
-            <ChevronLeft
-              className={cn("w-3.5 h-3.5 transition-transform", isCollapsed && "rotate-180")}
-              aria-hidden="true"
-            />
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-[var(--k-border-strong)] bg-card transition-colors group-hover:bg-surface4">
+              <ChevronLeft
+                className={cn("w-3.5 h-3.5 transition-transform", isCollapsed && "rotate-180")}
+                aria-hidden="true"
+              />
+            </span>
           </button>
         )}
       </aside>
 
       {drawerOpen && !isLarge && (
         <div
-          className="fixed inset-0 bg-[#010102]/75 backdrop-blur-[2px] z-40"
+          className="fixed inset-0 bg-[var(--k-scrim)] backdrop-blur-[2px] z-40"
           aria-hidden="true"
           onClick={closeDrawer}
         />
@@ -466,7 +472,8 @@ export default function AppLayout() {
       <main
         id="main"
         className={cn(
-          "min-h-screen pt-14 lg:pt-0 pb-28",
+          "min-h-screen pt-14 lg:pt-0",
+          playerCurrent ? "pb-[calc(19rem+env(safe-area-inset-bottom))] sm:pb-28" : "pb-24 sm:pb-28",
           isCollapsed ? "lg:ml-16" : "lg:ml-[228px]",
         )}
       >

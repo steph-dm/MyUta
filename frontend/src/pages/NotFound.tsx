@@ -8,7 +8,7 @@ export default function NotFound() {
   const { t } = useTranslation();
   return (
     <main className="relative flex flex-col items-center justify-center min-h-screen bg-background text-center p-6">
-      <div className="obsidian-beam fixed inset-x-0 top-0 pointer-events-none" aria-hidden="true" />
+      <div className="k-beam fixed inset-x-0 top-0 pointer-events-none" aria-hidden="true" />
       <div className="obsidian-stage w-full max-w-md rounded-2xl border p-8 flex flex-col items-center">
         <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-lg border border-[var(--k-primary-ring)] bg-[var(--k-primary-tint)] text-[var(--k-primary-light)]">
           <Mic2 className="h-6 w-6" aria-hidden="true" />

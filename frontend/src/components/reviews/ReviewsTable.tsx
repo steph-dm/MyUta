@@ -108,7 +108,7 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
       <Button
         variant="outline"
         size="sm"
-        className="h-8 w-8 p-0"
+        className="h-11 w-11 p-0"
         onClick={() => share(r)}
         aria-label={t("common:actions.share")}
         title={t("common:actions.share")}
@@ -120,7 +120,7 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
           <Button
             variant="outline"
             size="sm"
-            className="h-8 w-8 p-0"
+            className="h-11 w-11 p-0"
             onClick={() => setEditing(r)}
             aria-label={t("table.edit")}
             title={t("table.edit")}
@@ -130,7 +130,7 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
           <Button
             variant="outline"
             size="sm"
-            className="h-8 w-8 p-0 text-[var(--k-danger-light)] hover:border-[var(--k-danger-ring)] hover:bg-[var(--k-danger-bg)]"
+            className="h-11 w-11 p-0 text-[var(--k-danger-light)] hover:border-[var(--k-danger-ring)] hover:bg-[var(--k-danger-bg)]"
             onClick={() => setDeleting([r.id])}
             aria-label={t("table.delete")}
             title={t("table.delete")}
@@ -149,7 +149,7 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
           <Button
             variant="ghost"
             size="sm"
-            className="h-8 w-8 p-0"
+            className="h-11 w-11 p-0"
             aria-label={t("table.viewNotes")}
           >
             <MessageSquareText className="h-4 w-4 text-muted-foreground" aria-hidden="true" />

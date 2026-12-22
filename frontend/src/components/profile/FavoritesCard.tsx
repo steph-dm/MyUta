@@ -104,7 +104,7 @@ export default function FavoritesCard() {
                       <FavoriteButton
                         active={a.isFavorite}
                         onToggle={(f) => favorite.artist(a.id, f)}
-                        className="h-6 w-6 border-0"
+                        className="h-11 w-11 border-0"
                       />
                     </li>
                   ))}

@@ -95,7 +95,7 @@ export default function FloatingPlayer() {
       aria-label={t("player.title")}
       className="fixed bottom-0 inset-x-0 sm:inset-x-auto sm:bottom-4 sm:right-4 z-50 sm:w-[380px] bg-card border-t sm:border border-[var(--k-border-strong)] sm:rounded-xl obsidian-specular overflow-hidden"
     >
-      <div className="obsidian-beam" aria-hidden="true" />
+      <div className="k-beam" aria-hidden="true" />
       <div className="flex items-center gap-2 px-3 py-2 border-b border-border bg-rail/80">
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-semibold tracking-[-0.01em] truncate">{current.title}</p>
@@ -106,12 +106,12 @@ export default function FloatingPlayer() {
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 w-7 p-0"
+              className="h-11 w-11 p-0"
               onClick={previous}
               disabled={index === 0}
               aria-label={t("player.previous")}
             >
-              <SkipBack className="h-3.5 w-3.5" aria-hidden="true" />
+              <SkipBack className="h-4 w-4" aria-hidden="true" />
             </Button>
             <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
               {t("player.queue", { index: index + 1, total: queue.length })}
@@ -119,12 +119,12 @@ export default function FloatingPlayer() {
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 w-7 p-0"
+              className="h-11 w-11 p-0"
               onClick={next}
               disabled={index >= queue.length - 1}
               aria-label={t("player.next")}
             >
-              <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
+              <SkipForward className="h-4 w-4" aria-hidden="true" />
             </Button>
           </>
         )}
@@ -132,20 +132,20 @@ export default function FloatingPlayer() {
           href={watchUrl(id)}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-raised hover:text-foreground"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-raised hover:text-foreground"
           aria-label={t("player.openOnYouTube")}
           title={t("player.openOnYouTube")}
         >
-          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          <ExternalLink className="h-4 w-4" aria-hidden="true" />
         </a>
         <Button
           variant="ghost"
           size="sm"
-          className="h-7 w-7 p-0"
+          className="h-11 w-11 p-0"
           onClick={stop}
           aria-label={t("actions.close")}
         >
-          <X className="h-3.5 w-3.5" aria-hidden="true" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </Button>
       </div>
       {failed ? (

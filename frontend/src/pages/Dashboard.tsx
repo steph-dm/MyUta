@@ -38,7 +38,7 @@ export default function Dashboard() {
   if (stats.totalReviews === 0) {
     return (
       <Card className="obsidian-stage overflow-hidden">
-        <div className="obsidian-beam" aria-hidden="true" />
+        <div className="k-beam" aria-hidden="true" />
         <CardContent className="flex flex-col items-center py-16 text-center">
           <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-xl border border-[var(--k-primary-ring)] bg-[var(--k-primary-tint)] text-[var(--k-primary-light)]">
             <Mic2 className="h-7 w-7" aria-hidden="true" />
@@ -107,7 +107,7 @@ export default function Dashboard() {
                 "font-mono text-xs tabular-nums",
                 stats.sessionsPrev30Days > 0 &&
                   (diff > 0
-                    ? "text-[var(--k-known)]"
+                    ? "text-[var(--k-known-text)]"
                     : diff < 0
                       ? "text-[var(--k-danger-light)]"
                       : "text-muted-foreground"),

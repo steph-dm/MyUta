@@ -2,101 +2,122 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Canonical Linear · Obsidian Command IDE Design Tokens (aligned with Koe & Koe Link) */
+/* Canonical Linear · Obsidian Command IDE Design Tokens (source: portfolio-shared/tokens.json) */
 @layer base {
-  :root {
+  :root,
+  :root[data-theme="light"] {
     color-scheme: light;
 
-    /* Surface ladder (harmonized inverse/light Obsidian) */
-    --k-canvas: #f7f8fa;
-    --k-rail: #f1f2f5;
-    --k-rail-rgb: 241 242 245;
+    /* Surface ladder (Light Inverse Obsidian) */
+    --k-canvas: #f6f7f9;
+    --k-rail-bg: #f1f3f7;
+    --k-rail-rgb: 241 243 247;
     --k-surface: #ffffff;
-    --k-raised: #f4f5f7;
-    --k-raised-rgb: 244 245 247;
-    --k-control: #ffffff;
-    --k-control-rgb: 255 255 255;
-    --k-surface-4: #eaedf2;
-    --k-surface-4-rgb: 234 237 242;
+    --k-raised: #f1f2f5;
+    --k-raised-rgb: 241 242 245;
+    --k-control: #eceef2;
+    --k-control-rgb: 236 238 242;
+    --k-surface-4: #e2e5ec;
+    --k-surface-4-rgb: 226 229 236;
+    --k-stage-top: #ffffff;
+    --k-stage-bottom: #f4f5f8;
+    --k-hud-bg: rgba(255, 255, 255, 0.92);
+    --k-scrim: rgba(10, 12, 18, 0.48);
+    --k-drop-scrim: rgba(241, 243, 247, 0.92);
     --k-stage-bg: radial-gradient(
-      115% 110% at 50% 0%,
-      rgba(79, 91, 194, 0.1) 0%,
-      #f6f7fb 58%,
-      #ffffff 100%
+      110% 100% at 50% 0%,
+      rgba(76, 88, 191, 0.09) 0%,
+      #ffffff 62%,
+      #f4f5f8 100%
     );
 
-    /* Hairline depth system (zero drop shadows) */
+    /* Hairline depth system (WCAG AA control border contrast >= 3:1) */
     --k-border: #e2e4ea;
-    --k-border-strong: #cdd2dc;
-    --k-border-tertiary: #bcc2cf;
-    --k-border-control: #c5cbd6;
-    --k-border-control-hover: #9ba3b4;
-    --k-specular: inset 0 1px 0 rgba(255, 255, 255, 0.9);
-    --k-beam: linear-gradient(90deg, transparent 10%, rgba(79, 91, 194, 0.45) 50%, transparent 90%);
+    --k-border-strong: #cfd3dc;
+    --k-border-tertiary: #bcc2ce;
+    --k-border-control: #7c8498;
+    --k-border-control-hover: #636b7f;
+    --k-specular-color: rgba(255, 255, 255, 0.75);
+    --k-specular: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+    --k-beam-center: rgba(76, 88, 191, 0.45);
+    --k-beam-alpha: 0.45;
 
     /* Typography inks */
-    --k-ink: #0f1011;
-    --k-body: #2d3139;
-    --k-muted: #555b66;
-    --k-subtle: #646b78;
-    --k-disabled: #8f96a3;
+    --k-ink: #111318;
+    --k-body: #2b303a;
+    --k-trans-ink: #1f242d;
+    --k-muted: #505563;
+    --k-subtle-readable: #555b66;
+    --k-stage-sub: #525a69;
+    --k-disabled: #9ca3af;
 
-    /* Scarce primary lavender accent (WCAG AA verified) */
-    --k-primary: #4f5bc2;
+    /* Primary lavender accent (WCAG AA verified) */
+    --k-primary: #4c58bf;
     --k-primary-ink: #ffffff;
-    --k-primary-hover: #434eb3;
-    --k-primary-down: #3943a0;
-    --k-primary-light: #434eb3;
-    --k-primary-tint: rgba(79, 91, 194, 0.1);
-    --k-primary-ring: rgba(79, 91, 194, 0.28);
-    --k-focus-ring: #4f5bc2;
+    --k-primary-hover: #404cb0;
+    --k-primary-down: #36419c;
+    --k-primary-focus: #4753b8;
+    --k-primary-light: #4c58bf;
+    --k-primary-tint: rgba(76, 88, 191, 0.1);
+    --k-primary-ring: rgba(76, 88, 191, 0.32);
+    --k-word-hover-fill: rgba(76, 88, 191, 0.14);
+    --k-word-hover-ink: #2e3791;
+    --k-focus-ring: #4c58bf;
+    --k-brand-secure: #565d85;
 
     /* Semantic accents */
-    --k-known: #166534;
-    --k-known-dot: #22a055;
-    --k-known-tint: rgba(22, 163, 74, 0.1);
-    --k-known-ring: rgba(22, 163, 74, 0.28);
-    --k-learn: #9a4e13;
-    --k-learn-wash: rgba(217, 119, 6, 0.11);
-    --k-learn-ring: rgba(217, 119, 6, 0.32);
-    --k-danger: #c93b3b;
-    --k-danger-strong: #b92c2c;
-    --k-danger-hover: #9f2323;
-    --k-danger-down: #881d1d;
-    --k-danger-light: #b91c1c;
-    --k-danger-bg: #fef2f2;
-    --k-danger-bg-rgb: 254 242 242;
-    --k-danger-ring: rgba(201, 59, 59, 0.32);
+    --k-known: #19712f;
+    --k-known-on: #ffffff;
+    --k-known-text: #19712f;
+    --k-known-tint: rgba(25, 113, 47, 0.1);
+    --k-known-ring: rgba(25, 113, 47, 0.28);
+    --k-learn: #9e4b0e;
+    --k-learn-wash: rgba(158, 75, 14, 0.1);
+    --k-learn-ring: rgba(158, 75, 14, 0.32);
+    --k-danger: #b82935;
+    --k-danger-strong: #a1222d;
+    --k-danger-hover: #8f1d27;
+    --k-danger-down: #7a1821;
+    --k-danger-light: #9b2222;
+    --k-danger-bg: #fdecec;
+    --k-danger-bg-rgb: 253 236 236;
+    --k-danger-ring: rgba(184, 41, 53, 0.32);
+
+    /* Layout & focus tokens */
+    --k-touch-min: 44px;
+    --k-focus-width: 2px;
+    --k-focus-offset: 2px;
 
     /* Tailwind semantic HSL bridge */
-    --background: 220 20% 98%;
-    --foreground: 210 6% 6%;
+    --background: 220 20% 97%;
+    --foreground: 223 17% 8%;
     --card: 0 0% 100%;
-    --card-foreground: 210 6% 6%;
+    --card-foreground: 223 17% 8%;
     --popover: 0 0% 100%;
-    --popover-foreground: 210 6% 6%;
-    --primary: 234 49% 54%;
+    --popover-foreground: 223 17% 8%;
+    --primary: 234 48% 52%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 220 14% 96%;
-    --secondary-foreground: 210 6% 12%;
-    --muted: 220 14% 95%;
-    --muted-foreground: 219 9% 37%;
-    --accent: 220 16% 93%;
-    --accent-foreground: 210 6% 8%;
-    --destructive: 0 60% 48%;
+    --secondary: 225 14% 95%;
+    --secondary-foreground: 220 15% 20%;
+    --muted: 225 14% 95%;
+    --muted-foreground: 224 11% 35%;
+    --accent: 220 18% 94%;
+    --accent-foreground: 223 17% 8%;
+    --destructive: 355 64% 44%;
     --destructive-foreground: 0 0% 100%;
-    --border: 225 14% 90%;
-    --input: 219 16% 81%;
-    --ring: 234 49% 54%;
+    --border: 225 16% 90%;
+    --input: 223 12% 54%;
+    --ring: 234 48% 52%;
     --radius: 0.5rem;
   }
 
-  .dark {
+  .dark,
+  :root[data-theme="dark"] {
     color-scheme: dark;
 
-    /* Exact Koe / Koe Link 4-step Linear · Obsidian surface ladder */
+    /* Canonical Linear · Obsidian surface ladder */
     --k-canvas: #010102;
-    --k-rail: #070809;
+    --k-rail-bg: #070809;
     --k-rail-rgb: 7 8 9;
     --k-surface: #0f1011;
     --k-raised: #141516;
@@ -105,32 +126,36 @@
     --k-control-rgb: 24 25 26;
     --k-surface-4: #222428;
     --k-surface-4-rgb: 34 36 40;
+    --k-stage-top: #0b0c10;
+    --k-stage-bottom: #060709;
+    --k-hud-bg: rgba(1, 1, 2, 0.92);
+    --k-scrim: rgba(1, 1, 2, 0.72);
+    --k-drop-scrim: rgba(7, 8, 9, 0.92);
     --k-stage-bg: radial-gradient(
-      115% 110% at 50% 0%,
+      110% 100% at 50% 0%,
       rgba(94, 106, 210, 0.18) 0%,
       #0b0c10 58%,
       #060709 100%
     );
 
-    /* Hairline depth system (1px borders + subtle top specular edge, zero drop shadows) */
+    /* Hairline depth system (1px borders + top specular edge, WCAG AA control borders) */
     --k-border: #23252a;
     --k-border-strong: #34343a;
-    --k-border-tertiary: #3e3e44;
-    --k-border-control: #454852;
-    --k-border-control-hover: #5e6270;
-    --k-specular: inset 0 1px 0 rgba(255, 255, 255, 0.035);
-    --k-beam: linear-gradient(
-      90deg,
-      transparent 10%,
-      rgba(130, 143, 255, 0.5) 50%,
-      transparent 90%
-    );
+    --k-border-tertiary: #454852;
+    --k-border-control: #656a78;
+    --k-border-control-hover: #767b8c;
+    --k-specular-color: rgba(255, 255, 255, 0.03);
+    --k-specular: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    --k-beam-center: rgba(130, 143, 255, 0.45);
+    --k-beam-alpha: 0.45;
 
-    /* Typography inks (WCAG 2.2 AA verified on #010102 and #0f1011) */
+    /* Typography inks (WCAG 2.1 AA verified on #010102 and #0f1011) */
     --k-ink: #f7f8f8;
     --k-body: #d0d6e0;
+    --k-trans-ink: #e4e8f0;
     --k-muted: #8a8f98;
-    --k-subtle: #7e848f;
+    --k-subtle-readable: #7e848f;
+    --k-stage-sub: #959ba6;
     --k-disabled: #62666d;
 
     /* Scarce signature lavender accent */
@@ -138,19 +163,24 @@
     --k-primary-ink: #ffffff;
     --k-primary-hover: #535fc7;
     --k-primary-down: #4854ba;
+    --k-primary-focus: #5e69d1;
     --k-primary-light: #828fff;
     --k-primary-tint: rgba(94, 106, 210, 0.16);
     --k-primary-ring: rgba(130, 143, 255, 0.34);
+    --k-word-hover-fill: rgba(94, 106, 210, 0.25);
+    --k-word-hover-ink: #dfe3ff;
     --k-focus-ring: #828fff;
+    --k-brand-secure: #7a7fad;
 
     /* Semantic accents */
-    --k-known: #4cc38a;
-    --k-known-dot: #27a644;
+    --k-known: #27a644;
+    --k-known-on: #061409;
+    --k-known-text: #4cc38a;
     --k-known-tint: rgba(39, 166, 68, 0.15);
-    --k-known-ring: rgba(39, 166, 68, 0.34);
+    --k-known-ring: rgba(39, 166, 68, 0.3);
     --k-learn: #e5995c;
-    --k-learn-wash: rgba(229, 153, 92, 0.13);
-    --k-learn-ring: rgba(229, 153, 92, 0.36);
+    --k-learn-wash: rgba(229, 153, 92, 0.12);
+    --k-learn-ring: rgba(229, 153, 92, 0.35);
     --k-danger: #e55353;
     --k-danger-strong: #c93b3b;
     --k-danger-hover: #b53333;
@@ -158,7 +188,7 @@
     --k-danger-light: #f27474;
     --k-danger-bg: #241215;
     --k-danger-bg-rgb: 36 18 21;
-    --k-danger-ring: rgba(229, 83, 83, 0.42);
+    --k-danger-ring: rgba(229, 83, 83, 0.4);
 
     /* Tailwind semantic HSL bridge */
     --background: 240 33% 1%;
@@ -178,7 +208,7 @@
     --destructive: 0 58% 51%;
     --destructive-foreground: 0 0% 100%;
     --border: 223 9% 15%;
-    --input: 226 9% 30%;
+    --input: 224 9% 43%;
     --ring: 233 100% 75%;
   }
 }
@@ -203,13 +233,17 @@
   textarea {
     @apply transition-colors duration-150;
   }
+  :focus-visible {
+    outline: var(--k-focus-width) solid var(--k-focus-ring);
+    outline-offset: var(--k-focus-offset);
+  }
 }
 
 @layer components {
-  .obsidian-beam {
-    height: 2px;
+  .k-beam {
+    height: 1px;
     width: 100%;
-    background: var(--k-beam);
+    background: linear-gradient(90deg, transparent 0%, var(--k-beam-center) 50%, transparent 100%);
   }
 
   .obsidian-specular {
@@ -263,6 +297,13 @@
   }
 }
 
+/* Suppress CSS transitions atomically during theme switches to avoid mixed-frame flashes. */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
 /* Japanese text: keep words together where the browser supports it. */
 :lang(ja) {
   line-break: strict;
@@ -279,5 +320,52 @@ code {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  :root,
+  .dark,
+  :root[data-theme="dark"],
+  :root[data-theme="light"],
+  :root[data-theme="system"] {
+    color-scheme: light !important;
+    --k-canvas: #ffffff !important;
+    --k-rail-bg: #ffffff !important;
+    --k-rail-rgb: 255 255 255 !important;
+    --k-surface: #ffffff !important;
+    --k-raised: #f8f9fa !important;
+    --k-raised-rgb: 248 249 250 !important;
+    --k-control: #f1f3f5 !important;
+    --k-control-rgb: 241 243 245 !important;
+    --k-ink: #111318 !important;
+    --k-body: #111318 !important;
+    --k-muted: #4b5563 !important;
+    --k-border: #d1d5db !important;
+    --k-border-strong: #9ca3af !important;
+    --k-beam-center: transparent !important;
+    --k-stage-bg: #ffffff !important;
+    --background: 0 0% 100% !important;
+    --foreground: 223 17% 8% !important;
+    --card: 0 0% 100% !important;
+    --card-foreground: 223 17% 8% !important;
+    --muted: 210 17% 98% !important;
+    --muted-foreground: 220 9% 34% !important;
+    --border: 220 13% 84% !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #111318 !important;
+  }
+  .k-beam,
+  #app-sidebar,
+  header,
+  aside[aria-label="Player"] {
+    display: none !important;
+  }
+  #main {
+    margin-left: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
   }
 }

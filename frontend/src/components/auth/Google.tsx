@@ -120,7 +120,7 @@ export function GoogleControl({ methods, next }: { methods?: Methods; next?: str
             {methods?.password ? t("google.password") : t("google.only")}
           </p>
           {methods?.linked && (
-            <p className="text-sm font-medium text-[var(--k-known)]">{t("google.linked")}</p>
+            <p className="text-sm font-medium text-[var(--k-known-text)]">{t("google.linked")}</p>
           )}
           {methods?.proof && (
             <p role="status" className="text-sm text-[var(--k-primary-light)]">
@@ -128,12 +128,12 @@ export function GoogleControl({ methods, next }: { methods?: Methods; next?: str
             </p>
           )}
           {result === "done" && (
-            <p role="status" className="text-sm text-[var(--k-known)]">
+            <p role="status" className="text-sm text-[var(--k-known-text)]">
               {t("google.done")}
             </p>
           )}
           {result === "welcome" && (
-            <p role="status" className="text-sm text-[var(--k-known)]">
+            <p role="status" className="text-sm text-[var(--k-known-text)]">
               {t("google.welcome")}
             </p>
           )}

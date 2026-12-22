@@ -164,7 +164,7 @@ export function EmailCard({
             {t("email.current")}: <strong className="break-all">{user.email}</strong>
           </span>
           {user.emailVerified ? (
-            <span className="inline-flex items-center gap-1 text-[var(--k-known)]">
+            <span className="inline-flex items-center gap-1 text-[var(--k-known-text)]">
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> {t("email.verified")}
             </span>
           ) : (
@@ -191,7 +191,7 @@ export function EmailCard({
         <form onSubmit={submit} className="space-y-4" noValidate>
           <FormError message={errors.form} />
           {sentTo && (
-            <p role="status" className="text-sm text-[var(--k-known)]">
+            <p role="status" className="text-sm text-[var(--k-known-text)]">
               {t("email.sent", { email: sentTo })}
             </p>
           )}
