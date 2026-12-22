@@ -18,8 +18,12 @@ import { trackEvent } from "@/lib/analytics";
 interface AuthContextValue {
   user: UserFieldsFragment | null;
   loading: boolean;
+  /** True when initial ME bootstrap failed (network, 500, or service unavailable). */
+  unavailable: boolean;
   /** True when a request found the session expired while the user was signed in. */
   sessionExpired: boolean;
+  /** Re-runs ME after a cold-boot outage. */
+  retry: () => Promise<void>;
   /** Called after a successful login/registration/re-login. */
   signedIn: (user: UserFieldsFragment) => Promise<void>;
   logout: () => Promise<void>;
@@ -89,25 +93,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [client, logoutMutation]);
 
+  const retry = useCallback(async () => {
+    try {
+      await refetch();
+    } catch (err: unknown) {
+      console.warn("auth_retry_failed", { error: String(err) });
+    }
+  }, [refetch]);
+
+  const unavailable = !!error && !data;
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
-      // A network error is not "logged out": keep showing the loader and retry.
-      loading: (loading || !!error) && !data,
+      // Stop spinning once ME errors so ProtectedRoute can show the degraded Retry UI.
+      loading: loading && !data && !error,
+      unavailable,
       sessionExpired,
+      retry,
       signedIn,
       logout,
     }),
-    [user, loading, error, data, sessionExpired, signedIn, logout],
+    [user, loading, error, data, unavailable, sessionExpired, retry, signedIn, logout],
   );
 
   useEffect(() => {
-    if (!error || data) return;
+    if (!unavailable) return;
     const id = window.setInterval(() => {
-      void refetch().catch(() => undefined);
+      void retry();
     }, 5000);
     return () => window.clearInterval(id);
-  }, [error, data, refetch]);
+  }, [unavailable, retry]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

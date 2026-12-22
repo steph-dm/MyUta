@@ -44,10 +44,16 @@ const errorLink = onError(({ graphQLErrors, networkError, operation }) => {
     sessionEvents.emit("expired");
   }
   const status = (networkError as { statusCode?: number } | null)?.statusCode;
+  const isMe = operation.operationName === "Me";
   if (
     status === 503 ||
+    (status === 500 && isMe) ||
     (networkError && !status) ||
-    graphQLErrors?.some((e) => e.extensions?.code === "SERVICE_UNAVAILABLE")
+    graphQLErrors?.some(
+      (e) =>
+        e.extensions?.code === "SERVICE_UNAVAILABLE" ||
+        (isMe && e.extensions?.code === "INTERNAL_SERVER_ERROR"),
+    )
   ) {
     sessionEvents.emit("unavailable");
   }
