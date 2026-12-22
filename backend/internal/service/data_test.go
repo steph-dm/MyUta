@@ -13,6 +13,57 @@ import (
 	"github.com/steph-dm/MyUta/backend/internal/storage"
 )
 
+func TestBuildBridgeExportEnvelope(t *testing.T) {
+	yt := "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+	badYT := "https://www.youtube.com/watch?v=short"
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)
+	data := &storage.ExportData{
+		User: &storage.User{ID: "u-secret", Email: "private@example.com", Name: "Secret"},
+		Reviews: []*storage.ExportReview{
+			{
+				Review:     &storage.Review{PerformedOn: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), Score: 91.234, MachineType: domain.MachineDAM},
+				SongTitle:  "アイドル",
+				ArtistName: "ＹＯＡＳＯＢＩ",
+				YouTubeURL: &yt,
+			},
+			{
+				Review:     &storage.Review{PerformedOn: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), Score: 88.5, MachineType: domain.MachineKStage},
+				SongTitle:  "アイドル",
+				ArtistName: "YOASOBI",
+				YouTubeURL: &yt,
+			},
+		},
+		Library: []*storage.ExportSong{
+			{SongTitle: "𠮟られる", ArtistName: "Ado|Test", YouTubeURL: &badYT},
+		},
+	}
+	raw, err := buildBridgeExport(data, now)
+	if err != nil {
+		t.Fatalf("buildBridgeExport failed: %v", err)
+	}
+	s := string(raw)
+	for _, forbidden := range []string{"private@example.com", "u-secret", "id_key.bin", "hmac-sha256:", `"source":`, `"h":`} {
+		if bytes.Contains(raw, []byte(forbidden)) {
+			t.Fatalf("bridge export leaked forbidden value %q: %s", forbidden, s)
+		}
+	}
+	if !bytes.Contains(raw, []byte(`"schema": "koe-portfolio.bridge.v1"`)) {
+		t.Fatalf("missing bridge schema: %s", s)
+	}
+	if !bytes.Contains(raw, []byte(`"key": "song:yoasobi|アイドル"`)) {
+		t.Fatalf("expected normalized song key song:yoasobi|アイドル, got: %s", s)
+	}
+	if !bytes.Contains(raw, []byte(`"youtubeId": "dQw4w9WgXcQ"`)) {
+		t.Fatalf("expected 11-char youtubeId, got: %s", s)
+	}
+	if !bytes.Contains(raw, []byte(`"bestScore": 91.234`)) || !bytes.Contains(raw, []byte(`"lastPerformedOn": "2026-12-01"`)) {
+		t.Fatalf("expected aggregated bestScore/lastPerformedOn, got: %s", s)
+	}
+	if !bytes.Contains(raw, []byte(`"key": "song:ado test|𠮟られる"`)) {
+		t.Fatalf("expected pipe-free astral kanji song key, got: %s", s)
+	}
+}
+
 func TestCSVFormulaProtection(t *testing.T) {
 	cases := []struct {
 		in   string

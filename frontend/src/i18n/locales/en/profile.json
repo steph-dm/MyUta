@@ -59,7 +59,8 @@
   "data": {
     "title": "Your data",
     "export": "Export",
-    "exportDesc": "JSON includes the library, takes, favourites and goals. CSV contains takes only. Neither transfers sign-in methods.",
+    "exportDesc": "JSON includes the library, takes, favourites and goals. CSV contains takes only. Bridge exports read-only song metadata (koe-portfolio.bridge.v1) without account details.",
+    "bridge": "BRIDGE",
     "import": "Import",
     "importDesc": "Add takes from a MyUta export (JSON or CSV). Takes that already exist are skipped.",
     "importing": "Importing…",
