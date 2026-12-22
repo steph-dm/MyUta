@@ -67,7 +67,7 @@ jobs:
           version: v2.11.4
           working-directory: backend
       - name: govulncheck
-        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
   frontend:
     runs-on: ubuntu-latest
@@ -163,3 +163,68 @@ jobs:
           echo "$headers" | grep -qi '^x-content-type-options: nosniff'
           echo "$headers" | grep -qi '^content-security-policy:'
           echo "$headers" | grep -qi '^strict-transport-security:'
+
+  e2e-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    needs: [docker]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: myuta
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Build images for smoke test
+        run: |
+          docker build -t myuta-backend:ci backend
+          docker build -t myuta-frontend:ci frontend
+      - name: Run frontend/e2e/smoke.mjs against live stack
+        env:
+          MYUTA_QA_PROJECT: utaqa00000001
+        run: |
+          set -euo pipefail
+          docker network create myuta-ci-net
+          trap 'docker rm -f myuta-ci-front myuta-ci-back >/dev/null 2>&1 || true; docker network rm myuta-ci-net >/dev/null 2>&1 || true' EXIT
+          docker run -d --name myuta-ci-back --network myuta-ci-net \
+            -e APP_ENV=development \
+            -e DATABASE_URL="postgres://postgres:postgres@host.docker.internal:5432/myuta?sslmode=disable" \
+            -e JWT_SECRET="$(openssl rand -base64 48)" \
+            -e FRONTEND_URL="http://127.0.0.1:3197" \
+            -e CORS_ORIGINS="http://127.0.0.1:3197" \
+            --add-host=host.docker.internal:host-gateway \
+            myuta-backend:ci
+          docker run -d --name myuta-ci-front --network myuta-ci-net \
+            --read-only --cap-drop=ALL --security-opt=no-new-privileges:true \
+            --tmpfs /tmp --tmpfs /var/cache/nginx:uid=101,gid=101 --tmpfs /etc/nginx/conf.d:uid=101,gid=101 \
+            -e BACKEND_URL="http://myuta-ci-back:4000" \
+            -e NGINX_RESOLVER=127.0.0.11 \
+            -e REAL_IP_FROM=127.0.0.1/32 \
+            -p 127.0.0.1:3197:8080 \
+            myuta-frontend:ci
+          for _ in $(seq 1 60); do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:3197/graphql || true)
+            if curl -fsS http://127.0.0.1:3197/nginx-health | grep -qx ok && echo "$code" | grep -qE '^(400|403|405)$'; then
+              break
+            fi
+            sleep 0.5
+          done
+          CHROME_PATH="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME_PATH"
+          mkdir -p /tmp/myuta-e2e-deps
+          npm --prefix /tmp/myuta-e2e-deps install --no-save --no-audit --no-fund puppeteer-core
+          CHROME_PATH="$CHROME_PATH" NODE_PATH=/tmp/myuta-e2e-deps/node_modules node frontend/e2e/smoke.mjs

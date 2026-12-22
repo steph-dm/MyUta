@@ -169,9 +169,10 @@ await step("switch to Japanese (saved to profile, html lang)", async () => {
   await page.click("xpath/.//label[.//span[@lang='ja']]");
   await page.waitForFunction(
     () =>
-      document.documentElement.lang === "ja" && document.body.innerText.includes("ダッシュボード"),
+      document.documentElement.lang === "ja" &&
+      document.body.innerText.includes("ダッシュボード") &&
+      document.body.innerText.includes("プロフィール"),
   );
-  await new Promise((r) => setTimeout(r, 500));
   await page.screenshot({ path: "shots/6-profile-ja.png" });
   await page.click("xpath/.//label[.//span[@lang='en']]");
   await page.waitForFunction(

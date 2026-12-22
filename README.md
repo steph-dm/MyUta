@@ -79,6 +79,10 @@ stored by MyUta.
 
 Copyright © 2026 steph-dm. All rights reserved.
 
+See [LICENSE](LICENSE): source code is published for viewing and educational purposes only.
+Private self-hosting, modification, or redistribution requires explicit written permission from
+the copyright holder. Local evaluation uses the isolated disposable QA setup documented below.
+
 ## Optional Google accounts and safe local evaluation
 
 [Google setup and recovery](docs/GOOGLE_SIGN_IN.md) covers the dedicated Web client. Passwords remain available. For an existing account, sign in first and explicitly connect in Profile. Google sign-in is disabled by default.
