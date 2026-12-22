@@ -149,6 +149,22 @@ describe("LogReviewDialog screenshot import", () => {
     await waitFor(() => expect(screen.getByLabelText("Score (0–100)")).toHaveValue(91.235));
     expect(screen.getByRole("combobox", { name: "Artist" })).toHaveTextContent("Ado");
   });
+
+  it("keeps extracted OCR result even when library matching query fails", async () => {
+    const failingArtistsMock: MockedResponse = {
+      request: { query: ARTIST_OPTIONS, variables: { search: "ＹＯＡＳＯＢＩ" } },
+      error: new Error("Library search unavailable"),
+    };
+    renderWithProviders(<LogReviewDialog open onOpenChange={() => undefined} />, [
+      failingArtistsMock,
+    ]);
+    await screen.findByText("Read from photo");
+    await readScreenshot();
+    await waitFor(() => expect(screen.getByLabelText("Score (0–100)")).toHaveValue(91.235));
+    expect(screen.getByRole("combobox", { name: "Artist" })).toHaveTextContent("ＹＯＡＳＯＢＩ");
+    expect(screen.getByRole("combobox", { name: "Song" })).toHaveTextContent("アイドル");
+    expect(screen.getByRole("button", { name: "Resend to Anthropic" })).toBeInTheDocument();
+  });
 });
 
 describe("LogReviewDialog with a photo from the Share menu", () => {
@@ -201,6 +217,24 @@ describe("HEIC photos", () => {
     const group = await screen.findByRole("group", { name: "Result photo" });
     await waitFor(() => expect(group).toHaveTextContent("IMG_1234.jpg"));
     expect(heicToJpeg).toHaveBeenCalledWith(heic);
+    expect(screen.getByRole("button", { name: "Send to Anthropic to read" })).toBeInTheDocument();
+  });
+
+  it("surfaces HEIC decode error cause in role=alert with Retry button", async () => {
+    const { heicToJpeg } = await import("@/lib/heic");
+    vi.mocked(heicToJpeg).mockRejectedValueOnce(new Error("libheif decode boom"));
+    vi.mocked(heicToJpeg).mockResolvedValueOnce(
+      new File(["jpeg"], "IMG_9999.jpg", { type: "image/jpeg" }),
+    );
+    const heic = new File(["heic"], "IMG_9999.HEIC", { type: "image/heic" });
+    renderWithProviders(
+      <LogReviewDialog open onOpenChange={() => undefined} initialImage={heic} />,
+    );
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("libheif decode boom");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    const group = await screen.findByRole("group", { name: "Result photo" });
+    await waitFor(() => expect(group).toHaveTextContent("IMG_9999.jpg"));
     expect(screen.getByRole("button", { name: "Send to Anthropic to read" })).toBeInTheDocument();
   });
 });

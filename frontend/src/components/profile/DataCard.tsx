@@ -19,6 +19,7 @@ import { CLIENT_HEADER, sessionEvents } from "@/lib/apollo";
 import { trackEvent } from "@/lib/analytics";
 import { downloadBlob, filenameFromDisposition } from "@/lib/download";
 import { errorMessage, UploadError } from "@/lib/errors";
+import { useServerInfo } from "@/hooks/useServerInfo";
 import { uploadMutation } from "@/lib/upload";
 
 type Result = ImportDataMutation["importData"];
@@ -27,6 +28,7 @@ type Result = ImportDataMutation["importData"];
 export default function DataCard() {
   const { t } = useTranslation("profile");
   const client = useApolloClient();
+  const { maxUploadBytes } = useServerInfo();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<"json" | "csv" | "import" | null>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -80,7 +82,7 @@ export default function DataCard() {
     if (!file) return;
     setBusy("import");
     try {
-      const data = await uploadMutation(IMPORT_DATA, {}, "file", file);
+      const data = await uploadMutation(IMPORT_DATA, {}, "file", file, maxUploadBytes);
       setResult(data.importData);
       trackEvent({
         name: "import_data",

@@ -7,10 +7,17 @@ const MAX_AGE_MS = 60 * 60 * 1000; // unused shares are dropped after an hour
 const ID_RE = /^[a-z0-9]{8,40}$/;
 
 /** Values of ?share= that are not an id but a problem reported by the service worker or nginx. */
-export type ShareProblem = "none" | "error" | "unavailable" | "expired";
+export type ShareProblem = "none" | "error" | "unavailable" | "expired" | "tooLarge";
 
 export function shareProblem(param: string): ShareProblem | null {
-  if (param === "none" || param === "error" || param === "unavailable") return param;
+  if (
+    param === "none" ||
+    param === "error" ||
+    param === "unavailable" ||
+    param === "expired" ||
+    param === "tooLarge"
+  )
+    return param;
   return ID_RE.test(param) ? null : "error";
 }
 

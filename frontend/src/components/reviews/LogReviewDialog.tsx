@@ -22,7 +22,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useServerInfo } from "@/hooks/useServerInfo";
 import { trackEvent } from "@/lib/analytics";
 import { errorMessage, fieldErrors } from "@/lib/errors";
-import { heicToJpeg, isHeicFile } from "@/lib/heic";
+import { downscaleImage, heicToJpeg, isHeicFile } from "@/lib/heic";
 import { MACHINE_TYPES } from "@/lib/machines";
 import { normalizeKey } from "@/lib/text";
 import { uploadMutation } from "@/lib/upload";
@@ -45,15 +45,21 @@ interface Attachment {
   fromShare?: boolean;
   /** A HEIC photo that could not be converted. */
   convertFailed?: boolean;
+  /** Underlying HEIC conversion error message preserved for display. */
+  convertError?: string;
 }
 
-/** Converts HEIC/HEIF to JPEG; other images are returned unchanged. Null when conversion fails. */
-async function prepareImage(file: File): Promise<File | null> {
-  if (!(await isHeicFile(file))) return file;
+/** Converts HEIC/HEIF to JPEG and downscales large raster images; preserves error cause on failure. */
+async function prepareImage(file: File): Promise<{ file: File | null; error?: string }> {
   try {
-    return await heicToJpeg(file);
-  } catch {
-    return null;
+    const converted = (await isHeicFile(file)) ? await heicToJpeg(file) : file;
+    const ready = await downscaleImage(converted);
+    return { file: ready };
+  } catch (err) {
+    return {
+      file: null,
+      error: err instanceof Error ? err.message : String(err),
+    };
   }
 }
 
@@ -111,12 +117,18 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
     if (!initialImage || preparedShare.current) return;
     preparedShare.current = true;
     const gen = ++photoGen.current;
-    void prepareImage(initialImage).then((file) => {
+    void prepareImage(initialImage).then(({ file, error }) => {
       if (photoGen.current !== gen) return;
       setAttachment(
         file
           ? { file, status: "attached", fromShare: true }
-          : { file: initialImage, status: "failed", fromShare: true, convertFailed: true },
+          : {
+              file: initialImage,
+              status: "failed",
+              fromShare: true,
+              convertFailed: true,
+              convertError: error,
+            },
       );
     });
   }, [initialImage]);
@@ -148,26 +160,60 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
     }
     const gen = ++photoGen.current;
     setAttachment({ file: picked, status: "converting" });
-    const file = await prepareImage(picked);
+    const { file, error } = await prepareImage(picked);
     if (photoGen.current !== gen) return;
     if (!file) {
-      setAttachment({ file: picked, status: "failed", convertFailed: true });
+      setAttachment({
+        file: picked,
+        status: "failed",
+        convertFailed: true,
+        convertError: error,
+      });
       return;
     }
     setAttachment({ file, status: "attached" });
     // Selecting or sharing a file is only a local preview.
   };
 
+  const retryConvert = async (rawFile: File, fromShare?: boolean) => {
+    const gen = ++photoGen.current;
+    setAttachment({ file: rawFile, status: "converting", fromShare });
+    const { file, error } = await prepareImage(rawFile);
+    if (photoGen.current !== gen) return;
+    if (!file) {
+      setAttachment({
+        file: rawFile,
+        status: "failed",
+        fromShare,
+        convertFailed: true,
+        convertError: error,
+      });
+      return;
+    }
+    setAttachment({ file, status: "attached", fromShare });
+  };
+
   const readImage = async (file: File) => {
     const gen = ++photoGen.current;
     setAttachment((a) => ({ ...a, file, status: "reading" }));
+    let r;
     try {
-      const { extractReviewFromImage: r } = await uploadMutation(EXTRACT_REVIEW, {}, "image", file);
+      const res = await uploadMutation(EXTRACT_REVIEW, {}, "image", file, maxUploadBytes);
+      r = res.extractReviewFromImage;
+    } catch (err) {
       if (photoGen.current !== gen) return;
-      trackEvent({ name: "extract_review_from_image" });
-      // Match the artist and song against the library (case, width and kana-insensitive).
+      setAttachment((a) => ({ ...a, file, status: "failed" }));
+      toast.error(errorMessage(err, t));
+      return;
+    }
+    if (photoGen.current !== gen) return;
+    trackEvent({ name: "extract_review_from_image" });
+
+    // Match artist and song against the library separately so lookup failures never discard OCR results.
+    let matchedArtist: ArtistChoice | null = null;
+    let matchedSong: SongChoice | null = null;
+    try {
       const names = [r.artistName, r.artistNameAlt].filter(Boolean) as string[];
-      let matchedArtist: ArtistChoice | null = null;
       for (const name of names) {
         const { data } = await client.query({ query: ARTIST_OPTIONS, variables: { search: name } });
         if (photoGen.current !== gen) return;
@@ -177,7 +223,6 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
           break;
         }
       }
-      let matchedSong: SongChoice | null = null;
       if (matchedArtist?.id) {
         const { data } = await client.query({
           query: ARTIST_SONG_OPTIONS,
@@ -196,34 +241,34 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
             youtubeUrl: hit.youtubeUrl,
           };
       }
-      if (!selectionRef.current.artist && !selectionRef.current.song) {
-        setArtist(matchedArtist ?? { name: r.artistName });
-        setSong(matchedSong ?? { title: r.songTitle });
-        setExtras((x) => ({ ...x, genres: r.genres.length ? r.genres : x.genres }));
-      }
-      setReview((v) => ({
-        ...v,
-        score: r.score != null ? r.score.toFixed(3) : v.score,
-        date: r.date ?? v.date,
-        machineType: r.machineType ?? v.machineType,
-        issues: r.issues.length ? r.issues : v.issues,
-        notes: v.notes || r.notes || "",
-        details: r.details
-          ? Object.fromEntries(
-              Object.entries(r.details)
-                .filter(([k, val]) => k !== "__typename" && val != null)
-                .map(([k, val]) => [k, String(val)]),
-            )
-          : v.details,
-      }));
-      setDirty(true);
-      setAttachment((a) => ({ ...a, file, status: "read" }));
-      toast.success(r.machineType ? t("log.ocrDone") : t("log.ocrMachineUnknown"));
-    } catch (err) {
+    } catch (lookupErr) {
       if (photoGen.current !== gen) return;
-      setAttachment((a) => ({ ...a, file, status: "failed" }));
-      toast.error(errorMessage(err, t));
+      console.warn("ocr_library_match_failed", { error: String(lookupErr) });
     }
+
+    if (!selectionRef.current.artist && !selectionRef.current.song) {
+      setArtist(matchedArtist ?? { name: r.artistName });
+      setSong(matchedSong ?? { title: r.songTitle });
+      setExtras((x) => ({ ...x, genres: r.genres.length ? r.genres : x.genres }));
+    }
+    setReview((v) => ({
+      ...v,
+      score: r.score != null ? r.score.toFixed(3) : v.score,
+      date: r.date ?? v.date,
+      machineType: r.machineType ?? v.machineType,
+      issues: r.issues.length ? r.issues : v.issues,
+      notes: v.notes || r.notes || "",
+      details: r.details
+        ? Object.fromEntries(
+            Object.entries(r.details)
+              .filter(([k, val]) => k !== "__typename" && val != null)
+              .map(([k, val]) => [k, String(val)]),
+          )
+        : v.details,
+    }));
+    setDirty(true);
+    setAttachment((a) => ({ ...a, file, status: "read" }));
+    toast.success(r.machineType ? t("log.ocrDone") : t("log.ocrMachineUnknown"));
   };
 
   const saving = useRef(false);
@@ -305,7 +350,7 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
   return (
     <>
       <Dialog open={open} onOpenChange={requestClose}>
-        <DialogContent className="sm:max-w-[640px] max-h-[90vh] p-0 gap-0 flex flex-col overflow-hidden">
+        <DialogContent className="sm:max-w-[640px] max-h-[90dvh] p-0 gap-0 flex flex-col overflow-hidden">
           <DialogHeader className="shrink-0 px-5 pt-5 pb-3.5 border-b border-border text-left">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 pr-7">
               <div>
@@ -372,6 +417,7 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
                   file={attachment.file}
                   status={attachment.status}
                   canRead={ocrEnabled && !tooLarge && !attachment.convertFailed}
+                  error={attachment.convertError}
                   message={
                     attachment.convertFailed
                       ? t("photo.convertFailed")
@@ -384,6 +430,11 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
                             : undefined
                   }
                   onRead={() => void readImage(attachment.file)}
+                  onRetryConvert={
+                    attachment.convertFailed
+                      ? () => void retryConvert(attachment.file, attachment.fromShare)
+                      : undefined
+                  }
                   onRemove={() => {
                     photoGen.current++;
                     setAttachment(null);

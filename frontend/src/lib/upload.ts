@@ -3,6 +3,8 @@ import { print, type GraphQLFormattedError } from "graphql";
 import { CLIENT_HEADER, GRAPHQL_URL, sessionEvents } from "./apollo";
 import { UploadError } from "./errors";
 
+const DEFAULT_MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
 /**
  * Runs a mutation with one file, following the GraphQL multipart request spec.
  * Throws UploadError for GraphQL errors (handled like Apollo errors by lib/errors).
@@ -12,6 +14,7 @@ export async function uploadMutation<TData, TVars extends Record<string, unknown
   variables: Omit<TVars, keyof TVars> & Record<string, unknown>,
   fileVariable: keyof TVars & string,
   file: File,
+  maxUploadBytes = DEFAULT_MAX_UPLOAD_BYTES,
 ): Promise<TData> {
   const body = new FormData();
   body.append(
@@ -53,11 +56,11 @@ export async function uploadMutation<TData, TVars extends Record<string, unknown
     throw new UploadError([
       {
         message: "Payload too large",
-        extensions: { code: "PAYLOAD_TOO_LARGE", maxBytes: 10 * 1024 * 1024 },
+        extensions: { code: "PAYLOAD_TOO_LARGE", maxBytes: maxUploadBytes },
       },
     ]);
   }
-  if (res.status === 503) {
+  if (res.status === 500 || res.status === 503) {
     sessionEvents.emit("unavailable");
     throw new UploadError([
       { message: "Service unavailable", extensions: { code: "SERVICE_UNAVAILABLE" } },

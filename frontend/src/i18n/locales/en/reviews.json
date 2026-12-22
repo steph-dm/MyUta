@@ -136,6 +136,7 @@
     "none": "The shared item contained no image.",
     "error": "The shared image could not be received. Please share it again.",
     "unavailable": "MyUta was not ready to receive the image. Open MyUta once, then share again.",
-    "expired": "The shared image is no longer available. Please share it again."
+    "expired": "The shared image is no longer available. Please share it again.",
+    "tooLarge": "The shared image exceeds 10 MB. Share a smaller photo or screenshot."
   }
 }

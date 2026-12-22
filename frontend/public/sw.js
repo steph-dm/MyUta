@@ -2,6 +2,7 @@
 // API calls (/graphql, /export) are never cached.
 const CACHE = "myuta-shell-v3";
 const SHARE_CACHE = "myuta-share"; // images received from the Share menu, picked up by the app
+const MAX_SHARE_BYTES = 10 * 1024 * 1024; // align with server config.MaxUploadBytes (10 MiB)
 const SHELL = ["/", "/index.html", "/favicon.svg", "/manifest.json", "/theme-init.js"];
 
 self.addEventListener("install", (event) => {
@@ -41,6 +42,7 @@ async function receiveShare(request) {
     let file;
     for (const candidate of form.getAll("image")) {
       if (!(candidate instanceof Blob) || candidate.size === 0) continue;
+      if (candidate.size > MAX_SHARE_BYTES) return openTakes("tooLarge");
       if (candidate.type.startsWith("image/")) {
         file = candidate;
         break;

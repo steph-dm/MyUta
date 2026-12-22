@@ -34,3 +34,48 @@ export async function heicToJpeg(file: File): Promise<File> {
   const name = (file.name || "photo").replace(/\.(heic|heif)$/i, "") + ".jpg";
   return new File([blob], name, { type: "image/jpeg", lastModified: file.lastModified });
 }
+
+export interface DownscaleOptions {
+  maxDimension?: number;
+  minBytes?: number;
+  quality?: number;
+}
+
+const DEFAULT_MAX_DIMENSION = 2048;
+const DEFAULT_MIN_DOWNSCALE_BYTES = 1.5 * 1024 * 1024;
+const DEFAULT_JPEG_QUALITY = 0.85;
+
+/**
+ * Downscales large raster images to JPEG in the browser before OCR upload.
+ * Returns the original file when already small or when Canvas/ImageBitmap is unavailable.
+ */
+export async function downscaleImage(file: File, options: DownscaleOptions = {}): Promise<File> {
+  const maxDimension = options.maxDimension ?? DEFAULT_MAX_DIMENSION;
+  const minBytes = options.minBytes ?? DEFAULT_MIN_DOWNSCALE_BYTES;
+  const quality = options.quality ?? DEFAULT_JPEG_QUALITY;
+  if (file.size <= minBytes) return file;
+  if (typeof globalThis.createImageBitmap !== "function" || typeof document === "undefined") {
+    return file;
+  }
+  const bitmap = await globalThis.createImageBitmap(file);
+  try {
+    const longest = Math.max(bitmap.width, bitmap.height);
+    const scale = longest > maxDimension ? maxDimension / longest : 1;
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", quality),
+    );
+    if (!blob) return file;
+    const base = (file.name || "photo").replace(/\.[a-z0-9]+$/i, "");
+    return new File([blob], `${base}.jpg`, { type: "image/jpeg", lastModified: file.lastModified });
+  } finally {
+    bitmap.close();
+  }
+}

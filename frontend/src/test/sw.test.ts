@@ -79,6 +79,18 @@ describe("service worker share target", () => {
     expect(res?.headers.get("Location")).toBe("https://myuta.example/reviews?share=none");
   });
 
+  it("rejects shared images larger than 10 MiB", async () => {
+    const form = new FormData();
+    form.append(
+      "image",
+      new File([new Uint8Array(10 * 1024 * 1024 + 1)], "huge.png", { type: "image/png" }),
+    );
+    const res = await sw.fetch(share(form));
+    expect(res?.status).toBe(303);
+    expect(res?.headers.get("Location")).toBe("https://myuta.example/reviews?share=tooLarge");
+    expect(sw.stores.get("myuta-share")?.size ?? 0).toBe(0);
+  });
+
   it("returns a 503 offline fallback when navigate fails and cache is empty", async () => {
     const origFetch = globalThis.fetch;
     globalThis.fetch = async () => {

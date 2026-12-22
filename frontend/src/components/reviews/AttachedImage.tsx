@@ -19,13 +19,25 @@ interface Props {
   status: AttachmentStatus;
   /** Shown when the photo cannot be used (too large, reading disabled…). */
   message?: string;
+  /** Error cause message shown in role="alert" when conversion or reading fails. */
+  error?: string;
   canRead: boolean;
   onRead: () => void;
+  onRetryConvert?: () => void;
   onRemove: () => void;
 }
 
 /** The attached result photo: preview, name and size, with "Read result" and "Remove". */
-export default function AttachedImage({ file, status, message, canRead, onRead, onRemove }: Props) {
+export default function AttachedImage({
+  file,
+  status,
+  message,
+  error,
+  canRead,
+  onRead,
+  onRetryConvert,
+  onRemove,
+}: Props) {
   const { t } = useTranslation("reviews");
   const imgRef = useRef<HTMLImageElement>(null);
   const converting = status === "converting";
@@ -76,12 +88,29 @@ export default function AttachedImage({ file, status, message, canRead, onRead, 
             {t("photo.converting")}
           </p>
         )}
-        {message && (
-          <p role="status" className="text-xs text-muted-foreground">
-            {message}
+        {(error || status === "failed") && (message || error) ? (
+          <p role="alert" className="text-xs font-medium text-[var(--k-danger-light)] break-words">
+            {[message, error].filter(Boolean).join(" — ")}
           </p>
+        ) : (
+          message && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {message}
+            </p>
+          )
         )}
         <div className="flex flex-wrap gap-2 pt-1">
+          {onRetryConvert && status === "failed" && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={onRetryConvert}
+              className="gap-1 whitespace-normal h-auto min-h-11 max-w-full"
+            >
+              {t("common:actions.retry")}
+            </Button>
+          )}
           {canRead && status !== "converting" && (
             <Button
               type="button"

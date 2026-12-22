@@ -32,14 +32,16 @@ describe("uploadMutation session and HTTP error handling", () => {
     }
   });
 
-  it("maps HTTP 413 without JSON body to PAYLOAD_TOO_LARGE", async () => {
+  it("maps HTTP 413 without JSON body to PAYLOAD_TOO_LARGE using server maxUploadBytes", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("Too Large", { status: 413 }));
+    const customMax = 5 * 1024 * 1024;
     try {
-      await uploadMutation(EXTRACT_REVIEW, {}, "image", sampleFile());
+      await uploadMutation(EXTRACT_REVIEW, {}, "image", sampleFile(), customMax);
       expect.unreachable("should reject");
     } catch (err) {
       expect(err).toBeInstanceOf(UploadError);
       expect((err as UploadError).errors[0]?.extensions?.code).toBe("PAYLOAD_TOO_LARGE");
+      expect((err as UploadError).errors[0]?.extensions?.maxBytes).toBe(customMax);
     }
   });
 
