@@ -64,6 +64,9 @@ export function showPage() {
   document.documentElement.style.opacity = "";
 }
 
+/** True once this page is being left for another account or the login page. */
+export const pageLeft = () => leaving;
+
 let clearApp = () => {};
 
 /** Tells leavePage how to take the whole app down (set once, in index.tsx). */
@@ -108,6 +111,10 @@ function showLeftPage(path: string) {
   document.documentElement.style.visibility = "";
   document.documentElement.style.opacity = "";
   link.focus();
+  // Back may return to this page much later, when it is no longer true.
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) window.location.reload();
+  });
 }
 
 export const currentPath = () => window.location.pathname + window.location.search;

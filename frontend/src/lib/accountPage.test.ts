@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const root = document.documentElement;
 const replace = vi.fn();
+const reload = vi.fn();
 const hidden = () => root.style.visibility === "hidden" && root.style.opacity === "0";
 
 describe("leaving a page of the previous account", () => {
@@ -9,7 +10,8 @@ describe("leaving a page of the previous account", () => {
     vi.resetModules();
     vi.useFakeTimers();
     replace.mockClear();
-    vi.stubGlobal("location", { pathname: "/songs", search: "?q=1", replace });
+    reload.mockClear();
+    vi.stubGlobal("location", { pathname: "/songs", search: "?q=1", replace, reload });
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -63,6 +65,16 @@ describe("leaving a page of the previous account", () => {
       leavePage("/login");
       vi.advanceTimersByTime(600_000);
       expect(replace).toHaveBeenCalledTimes(1);
+    });
+
+    it("is loaded again when Back returns to it: by then it may be wrong", async () => {
+      const { leavePage } = await setup();
+      leavePage("/login");
+      vi.advanceTimersByTime(1_000);
+      const restored = new Event("pageshow");
+      Object.defineProperty(restored, "persisted", { value: true });
+      window.dispatchEvent(restored);
+      expect(reload).toHaveBeenCalled();
     });
 
     it("removes the old page even if taking the app down fails", async () => {
