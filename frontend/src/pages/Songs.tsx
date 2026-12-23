@@ -94,10 +94,10 @@ export default function Songs() {
           {t("reviews:add")}
         </Button>
       </div>
-      <div className="flex flex-col lg:flex-row gap-2 rounded-lg border border-border bg-raised/60 p-2">
+      <div className="flex flex-col lg:flex-row gap-2 rounded-lg border border-border bg-raised/60 p-2 print:hidden">
         <div className="relative flex-1 min-w-0">
           <Search
-            className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground"
+            className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
           />
           <Input

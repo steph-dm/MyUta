@@ -88,10 +88,10 @@ export default function Artists() {
           {t("reviews:add")}
         </Button>
       </div>
-      <div className="flex flex-col sm:flex-row gap-2 rounded-lg border border-border bg-raised/60 p-2">
+      <div className="flex flex-col sm:flex-row gap-2 rounded-lg border border-border bg-raised/60 p-2 print:hidden">
         <div className="relative flex-1 min-w-0">
           <Search
-            className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground"
+            className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
           />
           <Input
@@ -176,22 +176,9 @@ export default function Artists() {
           {items.map((a) => (
             <Card
               key={a.id}
-              className="relative transition-colors hover:border-[var(--k-border-strong)]"
+              className="flex flex-wrap items-start gap-2 p-4 transition-colors hover:border-[var(--k-border-strong)]"
             >
-              <div className="absolute top-3 right-3 flex gap-1">
-                <FavoriteButton active={a.isFavorite} onToggle={(f) => favorite.artist(a.id, f)} />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 w-8 p-0"
-                  onClick={() => setEditing(a)}
-                  aria-label={t("card.edit")}
-                  title={t("card.edit")}
-                >
-                  <Pencil className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              </div>
-              <CardHeader className="p-4 pr-24">
+              <CardHeader className="min-w-0 flex-1 basis-32 p-0 pt-0.5 [overflow-wrap:anywhere]">
                 <CardTitle className="text-base tracking-[-0.015em]">
                   <Link
                     to={`/artists/${a.id}`}
@@ -205,6 +192,19 @@ export default function Artists() {
                   {t("reviews:count", { count: a.reviewCount })}
                 </CardDescription>
               </CardHeader>
+              <div className="ml-auto flex shrink-0 gap-1">
+                <FavoriteButton active={a.isFavorite} onToggle={(f) => favorite.artist(a.id, f)} />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 w-8 p-0"
+                  onClick={() => setEditing(a)}
+                  aria-label={t("card.edit")}
+                  title={t("card.edit")}
+                >
+                  <Pencil className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
             </Card>
           ))}
         </div>

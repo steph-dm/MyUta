@@ -107,7 +107,7 @@ export function ArtistCombobox({
                     aria-hidden="true"
                   />
                   <span className="truncate">{a.name}</span>
-                  <span className="ml-auto text-xs text-muted-foreground">
+                  <span className="ml-auto shrink-0 whitespace-nowrap text-xs text-muted-foreground">
                     {t("log.songCount", { count: a.songCount })}
                   </span>
                 </CommandItem>

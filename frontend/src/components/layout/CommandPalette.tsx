@@ -225,7 +225,7 @@ export default function CommandPalette({ open, onOpenChange, onLogTake }: Comman
               onValueChange={handleQueryChange}
               placeholder={t("command.placeholder")}
             />
-            <DialogClose className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-raised hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <DialogClose className="inline-flex h-7 w-7 touch:h-11 touch:w-11 shrink-0 items-center justify-center rounded-md border border-transparent text-muted-foreground transition-colors hover:border-border hover:bg-raised hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <X className="h-4 w-4" aria-hidden="true" />
               <span className="sr-only">{t("actions.close")}</span>
             </DialogClose>

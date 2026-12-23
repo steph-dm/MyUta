@@ -8,7 +8,7 @@ if (browser) {
   // jsdom lacks these browser APIs used by Radix/cmdk, previews and the media-query hook.
   window.matchMedia ??= (query: string) =>
     ({
-      matches: query.includes("min-width: 768px") || query.includes("min-width: 1024px"),
+      matches: /min-width: (768|1024|1280)px/.test(query), // a desktop window
       media: query,
       onchange: null,
       addEventListener: () => undefined,

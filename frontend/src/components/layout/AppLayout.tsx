@@ -197,7 +197,7 @@ export default function AppLayout() {
 
       {/* Mobile top bar */}
       <header className="lg:hidden fixed top-0 inset-x-0 z-30 h-14 bg-rail/95 backdrop-blur border-b border-border flex items-center justify-between px-3.5">
-        <Link to="/dashboard" className="flex items-center gap-2.5 min-w-0">
+        <Link to="/dashboard" className="flex min-h-11 items-center gap-2.5 min-w-0">
           <img src="/favicon.svg" alt="" className="h-7 w-7 shrink-0 rounded-md" />
           <span className="text-[15px] font-semibold tracking-[-0.02em] truncate">
             {t("appName")}
@@ -249,7 +249,7 @@ export default function AppLayout() {
             isCollapsed ? "justify-center" : "justify-between gap-2",
           )}
         >
-          <Link to="/dashboard" className="flex items-center gap-2.5 min-w-0">
+          <Link to="/dashboard" className="flex min-h-11 items-center gap-2.5 min-w-0">
             <img src="/favicon.svg" alt="" className="h-7 w-7 shrink-0 rounded-md" />
             {!isCollapsed && (
               <span className="flex items-center gap-1.5 min-w-0">
@@ -289,7 +289,7 @@ export default function AppLayout() {
                 title={isCollapsed ? t(`nav.${key}`) : undefined}
                 className={({ isActive }) =>
                   cn(
-                    "group relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13.5px] font-medium border transition-colors",
+                    "group relative flex items-center gap-2.5 rounded-md px-2.5 py-2 touch:min-h-11 text-[13.5px] font-medium border transition-colors",
                     isActive
                       ? "bg-raised text-foreground border-[var(--k-border-strong)] obsidian-specular"
                       : "border-transparent text-muted-foreground hover:text-foreground hover:bg-raised/60",

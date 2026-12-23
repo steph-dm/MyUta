@@ -26,7 +26,7 @@ import {
 } from "@/components/shared";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { useAuth } from "@/contexts/AuthContext";
-import { useIsDesktop } from "@/hooks/useMediaQuery";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useReviewTableState } from "@/hooks/useReviewTableState";
 import { trackEvent } from "@/lib/analytics";
 import { formatDay } from "@/lib/dates";
@@ -49,7 +49,8 @@ interface Props {
 export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, caption }: Props) {
   const { t } = useTranslation("reviews");
   const { user } = useAuth();
-  const isDesktop = useIsDesktop();
+  // The table needs about 900px beside the sidebar; without the song columns it fits tablets.
+  const isDesktop = useMediaQuery(hideSong ? "(min-width: 768px)" : "(min-width: 1280px)");
   const state = useReviewTableState(baseFilter);
   const [editing, setEditing] = useState<ReviewWithSongFragment | null>(null);
   const [deleting, setDeleting] = useState<string[] | null>(null);
@@ -67,10 +68,10 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
       offset: (state.page - 1) * state.pageSize,
     },
   });
-  const [deleteReviews, { loading: deletingBusy }] = useMutation(DELETE_REVIEWS, {
   // Keep the current rows on screen while the next page or filter loads.
   const held = loading && previousData?.reviews.items.length ? previousData : undefined;
   const data = fresh ?? held;
+  const [deleteReviews, { loading: deletingBusy }] = useMutation(DELETE_REVIEWS, {
     refetchQueries: REVIEW_LISTS,
   });
   const items = useMemo(() => data?.reviews.items ?? [], [data]);
@@ -213,42 +214,46 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
           <TableHeader>
             <TableRow>
               {!readOnly && (
-                <TableHead className="w-10">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 accent-[var(--k-primary)]"
-                    checked={allSelected}
-                    onChange={() =>
-                      state.setSelected(allSelected ? new Set() : new Set(items.map((r) => r.id)))
-                    }
-                    aria-label={t("table.selectPage")}
-                  />
+                <TableHead className="w-11 p-0 print:hidden">
+                  <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
+                    <input
+                      type="checkbox"
+                      className="block h-4 w-4 cursor-pointer accent-[var(--k-primary)]"
+                      checked={allSelected}
+                      onChange={() =>
+                        state.setSelected(allSelected ? new Set() : new Set(items.map((r) => r.id)))
+                      }
+                      aria-label={t("table.selectPage")}
+                    />
+                  </label>
                 </TableHead>
               )}
               <TableHead>{t("table.date")}</TableHead>
               {!hideSong && <TableHead>{t("table.song")}</TableHead>}
               <TableHead>{t("table.score")}</TableHead>
               <TableHead>{t("table.issues")}</TableHead>
-              <TableHead>{t("table.notes")}</TableHead>
-              {!hideSong && <TableHead>{t("table.listen")}</TableHead>}
-              <TableHead>{t("table.actions")}</TableHead>
+              <TableHead className="print:hidden">{t("table.notes")}</TableHead>
+              {!hideSong && <TableHead className="print:hidden">{t("table.listen")}</TableHead>}
+              <TableHead className="print:hidden">{t("table.actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {items.map((r) => (
               <TableRow key={r.id} data-state={state.selected.has(r.id) ? "selected" : undefined}>
                 {!readOnly && (
-                  <TableCell>
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 accent-[var(--k-primary)]"
-                      checked={state.selected.has(r.id)}
-                      onChange={() => state.toggle(r.id)}
-                      aria-label={t("table.select", {
-                        song: r.song.title,
-                        date: formatDay(r.date),
-                      })}
-                    />
+                  <TableCell className="w-11 p-0 print:hidden">
+                    <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
+                      <input
+                        type="checkbox"
+                        className="block h-4 w-4 cursor-pointer accent-[var(--k-primary)]"
+                        checked={state.selected.has(r.id)}
+                        onChange={() => state.toggle(r.id)}
+                        aria-label={t("table.select", {
+                          song: r.song.title,
+                          date: formatDay(r.date),
+                        })}
+                      />
+                    </label>
                   </TableCell>
                 )}
                 <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground">
@@ -287,10 +292,11 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
                     <span className="text-muted-foreground">–</span>
                   )}
                 </TableCell>
-                <TableCell>{notes(r)}</TableCell>
+                <TableCell className="print:hidden">{notes(r)}</TableCell>
                 {!hideSong && (
-                  <TableCell>
+                  <TableCell className="print:hidden">
                     <PlayButton
+                      className="h-11 w-11"
                       track={{
                         url: r.song.youtubeUrl,
                         title: r.song.title,
@@ -299,28 +305,34 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
                     />
                   </TableCell>
                 )}
-                <TableCell>{actions(r)}</TableCell>
+                <TableCell className="print:hidden">{actions(r)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       ) : (
-        <ul className="space-y-2" aria-label={caption}>
+        <ul className="grid gap-2 md:grid-cols-2" aria-label={caption}>
           {items.map((r) => (
             <li
               key={r.id}
-              className="rounded-lg border border-border bg-raised/50 p-3 space-y-2 data-[state=selected]:bg-[var(--k-primary-tint)] data-[state=selected]:border-[var(--k-primary-ring)]"
+              className="flex min-w-0 flex-col justify-between gap-2 rounded-lg border border-border bg-raised/50 p-3 data-[state=selected]:bg-[var(--k-primary-tint)] data-[state=selected]:border-[var(--k-primary-ring)]"
               data-state={state.selected.has(r.id) ? "selected" : undefined}
             >
-              <div className="flex items-start gap-2">
+              <div className="flex items-start gap-3">
                 {!readOnly && (
-                  <input
-                    type="checkbox"
-                    className="mt-1 h-5 w-5 shrink-0 accent-[var(--k-primary)]"
-                    checked={state.selected.has(r.id)}
-                    onChange={() => state.toggle(r.id)}
-                    aria-label={t("table.select", { song: r.song.title, date: formatDay(r.date) })}
-                  />
+                  // the label extends the 20px box to a 44px target
+                  <label className="-m-3 shrink-0 cursor-pointer p-3 print:hidden">
+                    <input
+                      type="checkbox"
+                      className="block h-5 w-5 cursor-pointer accent-[var(--k-primary)]"
+                      checked={state.selected.has(r.id)}
+                      onChange={() => state.toggle(r.id)}
+                      aria-label={t("table.select", {
+                        song: r.song.title,
+                        date: formatDay(r.date),
+                      })}
+                    />
+                  </label>
                 )}
                 <div className="min-w-0 flex-1">
                   {!hideSong && (
@@ -367,10 +379,11 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
                   />
                 </div>
               </div>
-              <div className="flex items-center justify-end gap-1">
+              <div className="flex items-center justify-end gap-1 print:hidden">
                 {r.notes && notes(r)}
                 {!hideSong && (
                   <PlayButton
+                    className="h-11 w-11"
                     track={{
                       url: r.song.youtubeUrl,
                       title: r.song.title,

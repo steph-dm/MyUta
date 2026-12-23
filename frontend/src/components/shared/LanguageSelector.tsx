@@ -32,7 +32,7 @@ export default function LanguageSelector({ className }: { className?: string }) 
           <span
             lang={lng}
             className={cn(
-              "inline-flex items-center rounded-[5px] px-2 py-1 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring",
+              "inline-flex items-center rounded-[5px] px-2 py-1 touch:min-h-11 touch:px-3 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring",
               current === lng
                 ? "bg-card text-foreground font-semibold border border-[var(--k-border-strong)]"
                 : "border border-transparent text-muted-foreground hover:text-foreground",

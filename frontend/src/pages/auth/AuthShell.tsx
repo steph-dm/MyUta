@@ -18,7 +18,7 @@ export default function AuthShell({
 }) {
   const { t } = useTranslation();
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center bg-background p-4 pt-16">
+    <main className="relative flex min-h-screen flex-col items-center justify-center bg-background p-4 pt-20">
       <div className="k-beam fixed inset-x-0 top-0 pointer-events-none" aria-hidden="true" />
       <div className="absolute top-4 right-4 flex items-center gap-2.5">
         <LanguageSelector />

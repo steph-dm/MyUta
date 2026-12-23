@@ -48,7 +48,7 @@ export default function ArtistDetail() {
 
   return (
     <div className="space-y-6">
-      <Button variant="ghost" size="sm" asChild className="gap-1 -ml-2">
+      <Button variant="ghost" size="sm" asChild className="gap-1 -ml-2 print:hidden">
         <Link to="/artists">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {t("detail.back")}
         </Link>
@@ -56,8 +56,10 @@ export default function ArtistDetail() {
       <div className="obsidian-stage overflow-hidden rounded-[10px] border">
         <div className="k-beam" aria-hidden="true" />
         <div className="p-5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-[-0.025em]">{artist.name}</h1>
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-[-0.025em] [overflow-wrap:anywhere]">
+              {artist.name}
+            </h1>
             <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
               {t("card.songs", { count: artist.songCount })} ·{" "}
               {t("reviews:count", { count: artist.reviewCount })}

@@ -1,3 +1,5 @@
+const plugin = require("tailwindcss/plugin");
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   // Paper is always light: dark: utilities apply on screen only.
@@ -65,5 +67,11 @@ module.exports = {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [
+    require("tailwindcss-animate"),
+    // Phones, tablets and touch screens: controls grow to the 44px minimum target.
+    plugin(({ addVariant }) =>
+      addVariant("touch", "@media (max-width: 1023px), (pointer: coarse)"),
+    ),
+  ],
 };

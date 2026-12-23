@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import type { Genre, Issue, MachineType } from "@/gql/graphql";
-import { Badge } from "@/components/ui/badge";
+import { Badge, badgeVariants } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -187,17 +187,20 @@ export function MultiPicker<T extends string>(p: MultiPickerProps<T>) {
       {p.values.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {p.values.map((v) => (
-            <Badge key={v} variant="outline" className={cn("text-xs gap-1 pr-1", p.color(v))}>
+            <button
+              key={v}
+              type="button"
+              onClick={() => toggle(v)}
+              className={cn(
+                badgeVariants({ variant: "outline" }),
+                "text-xs gap-1 pr-1.5 ring-offset-background touch:min-h-11 touch:px-3 hover:brightness-95 dark:hover:brightness-125",
+                p.color(v),
+              )}
+              aria-label={t("actions.remove", { name: p.label(v) })}
+            >
               {p.label(v)}
-              <button
-                type="button"
-                onClick={() => toggle(v)}
-                className="rounded-full hover:bg-black/10 dark:hover:bg-white/10"
-                aria-label={t("actions.remove", { name: p.label(v) })}
-              >
-                <X className="h-3 w-3" aria-hidden="true" />
-              </button>
-            </Badge>
+              <X className="h-3 w-3" aria-hidden="true" />
+            </button>
           ))}
         </div>
       )}
@@ -388,7 +391,7 @@ export function Pagination({
   return (
     <nav
       aria-label={t("pagination.page", { page, pages })}
-      className="flex flex-wrap items-center justify-between gap-2 pt-2"
+      className="flex flex-wrap items-center justify-between gap-2 pt-2 print:hidden"
     >
       <p className="font-mono text-xs tabular-nums text-muted-foreground whitespace-nowrap">
         {t("pagination.showing", { from, to, total })}
