@@ -115,7 +115,6 @@ function EditArtistForm({ artist, onClose, onMerged }: EditArtistProps & { artis
                 }}
                 aria-invalid={!!error}
                 aria-describedby={error ? `${id}-error` : undefined}
-                autoFocus
               />
               <FieldError id={`${id}-error`} message={error} />
             </div>

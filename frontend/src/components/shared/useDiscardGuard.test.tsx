@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { EditArtistDialog } from "@/components/artists/ArtistDialogs";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { renderWithProviders } from "@/test/utils";
 import { useDiscardGuard } from "./useDiscardGuard";
 
 function Editor({ onClose, busy = false }: { onClose: () => void; busy?: boolean }) {
@@ -102,6 +104,25 @@ describe("focus after a dialog closes", () => {
     fireEvent.click(opener);
     await waitFor(() => expect(screen.getByLabelText("text")).toHaveFocus());
     fireEvent.keyDown(screen.getByLabelText("text"), { key: "Escape" });
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it("does so for the artist dialog as well", async () => {
+    function Page() {
+      const [artist, setArtist] = useState<{ id: string; name: string } | null>(null);
+      return (
+        <>
+          <button onClick={() => setArtist({ id: "a1", name: "YOASOBI" })}>rename</button>
+          <EditArtistDialog artist={artist} onClose={() => setArtist(null)} />
+        </>
+      );
+    }
+    renderWithProviders(<Page />);
+    const opener = await screen.findByRole("button", { name: "rename" });
+    opener.focus();
+    fireEvent.click(opener);
+    await waitFor(() => expect(screen.getByLabelText("Name")).toHaveFocus());
+    fireEvent.keyDown(screen.getByLabelText("Name"), { key: "Escape" });
     await waitFor(() => expect(opener).toHaveFocus());
   });
 });
