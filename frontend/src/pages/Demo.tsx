@@ -93,7 +93,7 @@ export default function Demo() {
       <div className="k-beam fixed inset-x-0 top-0 z-50 pointer-events-none" aria-hidden="true" />
       <header className="sticky top-0 z-30 border-b border-border bg-rail/95 backdrop-blur">
         <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-2.5">
-          <Link to="/" className="flex items-center gap-2.5 min-w-0">
+          <Link to="/" className="flex touch:min-h-11 items-center gap-2.5 min-w-0">
             <img src="/favicon.svg" alt="" className="h-7 w-7 shrink-0 rounded-md" />
             <span className="text-base font-semibold tracking-[-0.02em]">
               {t("common:appName")}

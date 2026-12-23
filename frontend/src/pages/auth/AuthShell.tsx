@@ -24,7 +24,7 @@ export default function AuthShell({
         <LanguageSelector />
         <ThemeToggle />
       </div>
-      <Link to="/" className="mb-6 flex items-center gap-2.5">
+      <Link to="/" className="mb-6 flex touch:min-h-11 items-center gap-2.5">
         <img src="/favicon.svg" alt="" className="h-8 w-8 shrink-0 rounded-md" />
         <span className="text-lg font-semibold tracking-[-0.02em]">{t("appName")}</span>
         <span className="text-[10px] text-[var(--k-primary-light)]" aria-hidden="true">

@@ -26,7 +26,7 @@ export default function Landing() {
       <div className="k-beam" aria-hidden="true" />
       <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3 px-5 py-2.5">
-          <Link to="/" className="flex items-center gap-2.5">
+          <Link to="/" className="flex touch:min-h-11 items-center gap-2.5">
             <img src="/favicon.svg" alt="" className="h-7 w-7 shrink-0 rounded-md" />
             <span className="text-base font-semibold tracking-[-0.02em]">
               {t("common:appName")}
