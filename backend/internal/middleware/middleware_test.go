@@ -83,6 +83,9 @@ func TestCORS(t *testing.T) {
 		if allowed && !strings.Contains(rec.Header().Get("Access-Control-Allow-Headers"), ClientHeader) {
 			t.Error("client header not allowed by CORS")
 		}
+		if allowed && !strings.Contains(rec.Header().Get("Access-Control-Allow-Headers"), "X-MyUta-User") {
+			t.Error("user header not allowed by CORS")
+		}
 	}
 }
 

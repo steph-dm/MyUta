@@ -102,13 +102,16 @@ func (m *Manager) lookup(ctx context.Context, sessionID string) (*storage.Sessio
 	return s, err
 }
 
-// End deletes the current session and clears the cookie.
+// End deletes the current session, then clears the cookie. When the session could not be
+// deleted the cookie stays: the caller is told that they are still signed in, and can retry.
 func (m *Manager) End(ctx context.Context, w http.ResponseWriter, sessionID string) error {
-	m.Clear(w)
-	if sessionID == "" {
-		return nil
+	if sessionID != "" {
+		if err := m.store.DeleteSession(ctx, sessionID); err != nil {
+			return err
+		}
 	}
-	return m.store.DeleteSession(ctx, sessionID)
+	m.Clear(w)
+	return nil
 }
 
 // EndOthers deletes every session of the user except keepID ("" deletes all).

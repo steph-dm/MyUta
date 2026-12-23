@@ -13,7 +13,7 @@ browser ──HTTPS──> nginx (frontend container)
 | `cmd/server`, `cmd/migrate` | entry points (server; migrations up/status/create) |
 | `internal/app` | wiring: storage, services, middleware chain, routes (also used by integration tests) |
 | `internal/config` | environment variables, checked at start-up |
-| `internal/middleware` | request id, access log, recovery, security headers, CORS, CSRF header, body limit, client IP, session |
+| `internal/middleware` | request id, access log, recovery, security headers, CORS, CSRF header, body limit, client IP, session, stale-page check (`X-MyUta-User`) |
 | `internal/session`, `internal/auth` | server-side sessions in a signed cookie; JWT and bcrypt helpers |
 | `internal/graph` | GraphQL schema implementation, limits, error presenter, dataloaders |
 | `internal/service` | business rules (accounts, library, takes, media, import/export) |

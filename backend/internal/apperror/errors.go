@@ -28,6 +28,7 @@ const (
 type Reason string
 
 const (
+	ReasonAccountChanged     Reason = "ACCOUNT_CHANGED"
 	ReasonGoogleProof        Reason = "GOOGLE_PROOF_REQUIRED"
 	ReasonRecordingRequest   Reason = "RECORDING_REQUEST"
 	ReasonInvalidCredentials Reason = "INVALID_CREDENTIALS" //nolint:gosec // an error code, not a credential

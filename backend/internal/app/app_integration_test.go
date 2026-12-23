@@ -560,3 +560,57 @@ func TestSensitiveAccountMutationsRejectRevokedSession(t *testing.T) {
 		}
 	})
 }
+
+// A tab that still shows account A after somebody signed in as B in the same browser must
+// not read or change anything of B.
+func TestStalePageCannotUseAnotherAccount(t *testing.T) {
+	srv, _ := tu.Server(t, nil)
+	c := tu.NewClient(t, srv)
+	const register = `mutation($e:String!){ register(input:{email:$e, password:"Long-password-2026", name:"x"}){ id } }`
+	a := tu.MustOK(t, c.Do(register, map[string]any{"e": "a@example.com"})).String("register", "id")
+	tu.MustOK(t, c.Do(`mutation{ logout }`, nil))
+	b := tu.MustOK(t, c.Do(register, map[string]any{"e": "b@example.com"})).String("register", "id")
+
+	const logTake = `mutation{ logReview(song:{song:{title:"S", artistName:"A", genres:[POP]}}, review:{date:"2026-01-02", score:80, machineType:DAM, issues:[]}){ id } }`
+	const importFile = `mutation($f:Upload!){ importData(file:$f){ reviewsImported } }`
+	count := func() float64 {
+		t.Helper()
+		c.PageUser = b
+		return tu.MustOK(t, c.Do(`{ dashboardStats { totalReviews } }`, nil)).Number("dashboardStats", "totalReviews")
+	}
+	rejected := func(what string, r *tu.Response) {
+		t.Helper()
+		if r.Status != http.StatusConflict || r.Reason() != "ACCOUNT_CHANGED" || r.Data != nil {
+			t.Fatalf("%s from A's page: status %d, errors %+v, data %v", what, r.Status, r.Errors, r.Data)
+		}
+	}
+
+	c.PageUser = a
+	rejected("write", c.Do(logTake, nil))
+	rejected("read", c.Do(`{ dashboardStats { totalReviews } }`, nil))
+	rejected("me", c.Do(`{ me { id } }`, nil))
+	rejected("logout", c.Do(`mutation{ logout }`, nil))
+	rejected("large upload", c.Upload(importFile, "f", "x.csv", make([]byte, 9<<20)))
+	if resp, body := c.GetRaw("/export?format=json"); resp.StatusCode != http.StatusConflict || !strings.Contains(string(body), "ACCOUNT_CHANGED") {
+		t.Fatalf("export from A's page: %d %s", resp.StatusCode, body)
+	}
+	if n := count(); n != 0 { // also proves that A's logout did not end B's session
+		t.Fatalf("B has %v takes after requests from A's page", n)
+	}
+
+	c.PageUser = b
+	tu.MustOK(t, c.Do(logTake, nil))
+	c.PageUser = "" // clients that do not send the header keep working
+	tu.MustOK(t, c.Do(logTake, nil))
+	if n := count(); n != 2 {
+		t.Fatalf("B has %v takes, want 2", n)
+	}
+
+	// signed out: the page gets the usual answer and can sign in again
+	c.PageUser = b
+	tu.MustOK(t, c.Do(`mutation{ logout }`, nil))
+	if r := c.Do(logTake, nil); r.Code() != "UNAUTHENTICATED" {
+		t.Fatalf("signed out: %+v", r.Errors)
+	}
+	tu.MustOK(t, c.Do(`mutation{ login(email:"b@example.com", password:"Long-password-2026"){ id } }`, nil))
+}

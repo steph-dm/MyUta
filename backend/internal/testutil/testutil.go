@@ -126,6 +126,8 @@ type Client struct {
 	t    *testing.T
 	base string
 	HTTP *http.Client
+	// PageUser is the account the page shows (X-MyUta-User); "" sends no header, like older clients.
+	PageUser string
 }
 
 func NewClient(t *testing.T, srv *httptest.Server) *Client {
@@ -218,6 +220,9 @@ func (c *Client) GetRaw(path string) (*http.Response, []byte) {
 	c.t.Helper()
 	req, _ := http.NewRequest(http.MethodGet, c.base+path, nil)
 	req.Header.Set("X-MyUta-Client", "test")
+	if c.PageUser != "" {
+		req.Header.Set("X-MyUta-User", c.PageUser)
+	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
 		c.t.Fatal(err)
@@ -229,6 +234,9 @@ func (c *Client) GetRaw(path string) (*http.Response, []byte) {
 
 func (c *Client) send(req *http.Request) *Response {
 	c.t.Helper()
+	if c.PageUser != "" {
+		req.Header.Set("X-MyUta-User", c.PageUser)
+	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
 		c.t.Fatal(err)

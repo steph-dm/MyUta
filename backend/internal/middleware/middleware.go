@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"mime"
 	"net"
@@ -30,6 +31,10 @@ import (
 // custom headers to cross-site form posts, so this blocks CSRF even for
 // multipart uploads.
 const ClientHeader = "X-MyUta-Client"
+
+// UserHeader names the account that the page sending the request is showing. It is
+// optional; see SameUser.
+const UserHeader = "X-MyUta-User"
 
 // --- request id and logger ---------------------------------------------------------------------
 
@@ -214,7 +219,7 @@ func CORS(origins []string) func(http.Handler) http.Handler {
 			if origin != "" && slices.Contains(origins, origin) {
 				w.Header().Set("Access-Control-Allow-Origin", origin)
 				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, "+ClientHeader)
+				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, "+ClientHeader+", "+UserHeader)
 				w.Header().Set("Access-Control-Allow-Credentials", "true")
 				w.Header().Set("Access-Control-Max-Age", "600")
 			}
@@ -353,6 +358,26 @@ func Auth(sessions *session.Manager) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+// SameUser rejects requests from a page that shows another account than the session belongs
+// to. All tabs share the session cookie: after somebody signs in as B in one tab, a tab that
+// still shows A would otherwise read B's data and save A's takes into B's account. This
+// protects against stale pages, not against attackers. It must run after Auth. Requests
+// without the header (older clients) and anonymous requests pass.
+func SameUser(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		page := r.Header.Get(UserHeader)
+		if id := auth.UserID(r.Context()); page != "" && id != "" && page != id {
+			Access(r.Context()).AddErrorCode(string(apperror.ReasonAccountChanged))
+			// Read an upload to its end (BodyLimit caps it), or the answer can get lost.
+			_, _ = io.Copy(io.Discard, r.Body)
+			WriteError(w, http.StatusConflict, apperror.Conflict(apperror.ReasonAccountChanged, "",
+				"Another account is signed in on this browser"))
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // WriteError writes a GraphQL-shaped error response.

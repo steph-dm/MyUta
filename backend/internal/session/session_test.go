@@ -1,9 +1,13 @@
 package session
 
 import (
+	"context"
+	"errors"
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/steph-dm/MyUta/backend/internal/storage"
 )
 
 func TestSetCookieUsesInjectedClockForMaxAge(t *testing.T) {
@@ -26,5 +30,34 @@ func TestSetCookieUsesInjectedClockForMaxAge(t *testing.T) {
 	}
 	if !cookies[0].HttpOnly || !cookies[0].Secure {
 		t.Fatalf("cookie flags missing HttpOnly/Secure: %+v", cookies[0])
+	}
+}
+
+type sessionStore struct {
+	storage.Store
+	err error
+}
+
+func (s sessionStore) DeleteSession(context.Context, string) error { return s.err }
+
+// The app tells the user "you are still signed in" when logout fails, so the cookie must
+// only go once the session is really gone.
+func TestEndKeepsTheCookieWhenTheSessionCouldNotBeDeleted(t *testing.T) {
+	down := errors.New("database down")
+	for _, c := range []struct {
+		name    string
+		err     error
+		cookies int
+	}{{"deleted", nil, 1}, {"failed", down, 0}} {
+		t.Run(c.name, func(t *testing.T) {
+			m := NewManager(sessionStore{err: c.err}, "0123456789abcdef0123456789abcdef", time.Hour, true)
+			rec := httptest.NewRecorder()
+			if err := m.End(context.Background(), rec, "s1"); !errors.Is(err, c.err) {
+				t.Fatalf("End: %v, want %v", err, c.err)
+			}
+			if got := len(rec.Result().Cookies()); got != c.cookies {
+				t.Fatalf("%d cookies changed, want %d", got, c.cookies)
+			}
+		})
 	}
 }

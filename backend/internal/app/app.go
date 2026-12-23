@@ -60,9 +60,10 @@ func New(cfg *config.Config, db *bun.DB, opts *Options) *App {
 		Mailer: opts.Mailer, YouTube: opts.YouTube, OCR: opts.OCR, Now: opts.Now,
 	})
 
-	// API routes: client header (CSRF), body limit, session, dataloaders.
+	// API routes: client header (CSRF), body limit, session, stale-page check, dataloaders.
 	api := func(h http.Handler) http.Handler {
 		h = loaders.Middleware(store)(h)
+		h = mw.SameUser(h)
 		h = mw.Auth(sessions)(h)
 		h = mw.BodyLimit(config.MaxJSONBodyBytes, config.MaxUploadBytes)(h)
 		return mw.RequireClientHeader(h)
