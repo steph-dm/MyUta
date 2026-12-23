@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { DASHBOARD } from "@/graphql/reviews";
-import { renderWithProviders } from "@/test/utils";
+import { renderWithProviders, serverInfoMock } from "@/test/utils";
 import Dashboard from "@/pages/Dashboard";
 import Demo from "@/pages/Demo";
 import { daysSinceDay, lyricVocabUrl, staleBelowGoalDays } from "@/lib/songPolish";
@@ -56,6 +56,28 @@ describe("songPolish helpers", () => {
 });
 
 describe("Dashboard OCR zero-state and read-only Demo profile", () => {
+  it("does not offer photo reading when the server has it switched off", async () => {
+    const empty = {
+      __typename: "DashboardStats",
+      totalReviews: 0,
+      totalSongs: 0,
+      totalArtists: 0,
+      sessionsLast30Days: 0,
+      sessionsPrev30Days: 0,
+      mostPracticed: null,
+      commonIssues: [],
+      machineStats: [],
+    };
+    renderWithProviders(
+      <Dashboard />,
+      [{ request: { query: DASHBOARD }, result: { data: { dashboardStats: empty } } }],
+      "/dashboard",
+      serverInfoMock({ ocrEnabled: false }),
+    );
+    expect(await screen.findByRole("button", { name: "Log a take" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /photo/i })).not.toBeInTheDocument();
+  });
+
   it("shows prominent Photo OCR zero-state CTA when user has 0 takes", async () => {
     renderWithProviders(<Dashboard />, [
       {

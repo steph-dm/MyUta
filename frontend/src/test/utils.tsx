@@ -43,9 +43,14 @@ export const serverInfoMock = (overrides: Record<string, unknown> = {}): MockedR
   },
 });
 
-export function renderWithProviders(ui: ReactElement, mocks: MockedResponse[] = [], route = "/") {
+export function renderWithProviders(
+  ui: ReactElement,
+  mocks: MockedResponse[] = [],
+  route = "/",
+  serverInfo = serverInfoMock(),
+) {
   const Wrapper = ({ children }: { children: ReactNode }) => (
-    <MockedProvider mocks={[meMock, serverInfoMock(), ...mocks]}>
+    <MockedProvider mocks={[meMock, serverInfo, ...mocks]}>
       <ThemeProvider>
         <AuthProvider>
           <PlayerProvider>

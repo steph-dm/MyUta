@@ -32,8 +32,8 @@ const DEMO_MACHINES: {
   best: number;
 }[] = [
   { type: "DAM", takes: 14, average: 88.421, best: 93.104 },
-  { type: "JOYSOUND", takes: 9, average: 90.118, best: 94.382 },
-  { type: "KSTAGE", takes: 11, average: 82.645, best: 87.912 },
+  { type: "JOYSOUND", takes: 5, average: 88.742, best: 91.205 },
+  { type: "KSTAGE", takes: 7, average: 82.645, best: 87.912 },
 ];
 
 const DEMO_SONGS: DemoSong[] = [
@@ -111,7 +111,7 @@ export default function Demo() {
             <Button variant="outline" size="sm" className="min-h-11" asChild>
               <Link to="/login">{t("auth:landing.nav.signIn")}</Link>
             </Button>
-            <Button size="sm" className="min-h-11" asChild>
+            <Button size="sm" className="hidden min-h-11 sm:inline-flex" asChild>
               <Link to="/register">{t("auth:landing.nav.getStarted")}</Link>
             </Button>
           </div>
@@ -134,7 +134,7 @@ export default function Demo() {
                 {t("dashboard:demo.subtitle")}
               </p>
             </div>
-            <Button size="lg" className="gap-2 min-h-11 shrink-0" asChild>
+            <Button size="lg" className="gap-2 min-h-11 shrink-0 print:hidden" asChild>
               <Link to="/register">
                 {t("auth:landing.hero.cta")}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -187,17 +187,17 @@ export default function Demo() {
 
         <Card className="divide-y divide-border px-4 sm:px-5">
           {DEMO_MACHINES.map((m) => (
-            <div key={m.type} className="flex items-center justify-between gap-3 py-3.5">
+            <div
+              key={m.type}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:grid-cols-[minmax(0,1fr)_160px_minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_220px_minmax(0,1fr)] py-3.5"
+            >
               <div className="flex flex-wrap items-center gap-2.5 min-w-0">
                 <MachineBadge type={m.type} className="text-[11px] px-2 py-0.5" />
                 <span className="font-mono text-xs tabular-nums text-muted-foreground">
                   {t("reviews:count", { count: m.takes })}
                 </span>
               </div>
-              <div
-                className="hidden md:flex flex-1 max-w-[220px] items-center mx-4"
-                aria-hidden="true"
-              >
+              <div className="hidden md:flex items-center" aria-hidden="true">
                 <div className="h-1.5 w-full rounded-full bg-raised border border-border overflow-hidden">
                   <div
                     className="h-full rounded-full"
@@ -205,7 +205,7 @@ export default function Demo() {
                   />
                 </div>
               </div>
-              <div className="flex flex-col items-end sm:flex-row sm:items-baseline sm:gap-5 font-mono tabular-nums shrink-0">
+              <div className="flex flex-col items-end sm:flex-row sm:items-baseline sm:justify-end sm:gap-5 font-mono tabular-nums">
                 <span className="text-xs text-muted-foreground">
                   {t("dashboard:stats.average")}{" "}
                   <strong className="text-base font-semibold text-foreground">
@@ -273,7 +273,12 @@ export default function Demo() {
                         personalBest={achieved}
                       />
                       {vocabHref && (
-                        <Button variant="outline" size="sm" className="min-h-11 gap-1.5" asChild>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="min-h-11 gap-1.5 print:hidden"
+                          asChild
+                        >
                           <a href={vocabHref} target="_blank" rel="noopener noreferrer">
                             {t("songs:detail.lyricVocab")}
                             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

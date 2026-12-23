@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ErrorState, MachineBadge, MachineSection, PageSkeleton } from "@/components/shared";
 import ReviewsTable from "@/components/reviews/ReviewsTable";
 import { useAuth } from "@/contexts/AuthContext";
+import { useServerInfo } from "@/hooks/useServerInfo";
 import { issueColor } from "@/lib/constants";
 import { MACHINES, MACHINE_TYPES } from "@/lib/machines";
 import { cn } from "@/lib/utils";
@@ -18,6 +19,7 @@ const LogReviewDialog = lazy(() => import("@/components/reviews/LogReviewDialog"
 export default function Dashboard() {
   const { t } = useTranslation("dashboard");
   const { user } = useAuth();
+  const { ocrEnabled } = useServerInfo();
   const [logOpen, setLogOpen] = useState(false);
   const [logMounted, setLogMounted] = useState(false);
   const openLog = () => {
@@ -47,22 +49,26 @@ export default function Dashboard() {
             {t("welcome", { name: user?.name ?? "" })}
           </h1>
           <p className="text-sm text-muted-foreground mb-6 max-w-md">{t("startReviewing")}</p>
-          <div className="mb-6 w-full max-w-md rounded-lg border border-border bg-card/80 p-4 text-left space-y-2">
-            <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <Camera className="h-4 w-4 text-[var(--k-primary-light)]" aria-hidden="true" />
-              {t("ocrZero.title")}
-            </p>
-            <p className="text-xs text-muted-foreground leading-relaxed">{t("ocrZero.desc")}</p>
-          </div>
+          {ocrEnabled && (
+            <div className="mb-6 w-full max-w-md rounded-lg border border-border bg-card/80 p-4 text-left space-y-2">
+              <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <Camera className="h-4 w-4 text-[var(--k-primary-light)]" aria-hidden="true" />
+                {t("ocrZero.title")}
+              </p>
+              <p className="text-xs text-muted-foreground leading-relaxed">{t("ocrZero.desc")}</p>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-center gap-2.5">
             <Button onClick={openLog} className="gap-2 min-h-11">
               <Plus className="h-4 w-4" aria-hidden="true" />
               {t("reviews:add")}
             </Button>
-            <Button variant="outline" onClick={openLog} className="gap-2 min-h-11">
-              <Camera className="h-4 w-4" aria-hidden="true" />
-              {t("ocrZero.cta")}
-            </Button>
+            {ocrEnabled && (
+              <Button variant="outline" onClick={openLog} className="gap-2 min-h-11">
+                <Camera className="h-4 w-4" aria-hidden="true" />
+                {t("ocrZero.cta")}
+              </Button>
+            )}
           </div>
         </CardContent>
         {logDialog}
@@ -168,17 +174,17 @@ export default function Dashboard() {
         {stats.machineStats.map((m) => {
           const avgPct = Math.max(0, Math.min(100, m.averageScore));
           return (
-            <div key={m.machineType} className="flex items-center justify-between gap-3 py-3">
+            <div
+              key={m.machineType}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:grid-cols-[minmax(0,1fr)_160px_minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_220px_minmax(0,1fr)] py-3"
+            >
               <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-3 min-w-0">
                 <MachineBadge type={m.machineType} className="text-[11px] px-2 py-0" />
                 <span className="font-mono text-xs tabular-nums text-muted-foreground">
                   {t("reviews:count", { count: m.reviewCount })}
                 </span>
               </div>
-              <div
-                className="hidden md:flex flex-1 max-w-[220px] items-center mx-4"
-                aria-hidden="true"
-              >
+              <div className="hidden md:flex items-center" aria-hidden="true">
                 <div className="h-1.5 w-full rounded-full bg-raised border border-border/60 overflow-hidden">
                   <div
                     className="h-full rounded-full"
@@ -186,7 +192,7 @@ export default function Dashboard() {
                   />
                 </div>
               </div>
-              <div className="flex flex-col items-end gap-0.5 sm:flex-row sm:items-baseline sm:gap-5 font-mono tabular-nums shrink-0">
+              <div className="flex flex-col items-end gap-0.5 sm:flex-row sm:items-baseline sm:justify-end sm:gap-5 font-mono tabular-nums">
                 <span className="text-xs text-muted-foreground">
                   {t("stats.average")}{" "}
                   <strong className="text-base sm:text-lg font-semibold text-foreground">
