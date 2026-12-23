@@ -9,6 +9,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 import config from "../../tailwind.config.cjs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import AuthShell from "@/pages/auth/AuthShell";
+import Demo from "@/pages/Demo";
+import Landing from "@/pages/Landing";
+import { renderWithProviders } from "./utils";
 
 /*
  * Compiles the real stylesheet for the classes a component really has, so these fail when
@@ -53,6 +57,19 @@ describe("44px targets on phones, tablets and touch screens", () => {
       { media: TOUCH, value: "var(--k-touch-min)" },
     ]);
     expect(values(css, /^:root/, "--k-touch-min")[0]!.value).toBe("44px");
+  });
+});
+
+describe("the brand link on public pages", () => {
+  it.each([
+    ["landing page", <Landing key="l" />],
+    ["demo", <Demo key="d" />],
+    ["sign-in and other forms", <AuthShell key="a" title="x" children={null} />],
+  ])("is a 44px target on touch screens: %s", async (_name, page) => {
+    renderWithProviders(page);
+    const link = (await screen.findAllByRole("link")).find((l) => l.getAttribute("href") === "/")!;
+    const css = await compile(link.className);
+    expect(values(css, /touch/, "min-height")).toEqual([{ media: TOUCH, value: PX_44 }]);
   });
 });
 
