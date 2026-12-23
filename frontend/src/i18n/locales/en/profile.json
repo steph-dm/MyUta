@@ -54,7 +54,8 @@
   },
   "preferences": {
     "language": "Language",
-    "languageDesc": "Saved in your profile and used for e-mails and screenshot notes."
+    "languageDesc": "Saved in your profile and used for e-mails and screenshot notes.",
+    "themeDesc": "System follows your device. The choice is kept on this device."
   },
   "data": {
     "title": "Your data",

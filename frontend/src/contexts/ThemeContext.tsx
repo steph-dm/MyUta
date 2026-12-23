@@ -7,11 +7,20 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 type Theme = "light" | "dark";
+/** "system" is never stored: public/theme-init.js takes any other text for light. */
+export const THEME_CHOICES = ["system", "light", "dark"] as const;
+export type ThemeChoice = (typeof THEME_CHOICES)[number];
 
 interface ThemeContextValue {
+  /** What is shown. */
   theme: Theme;
+  /** What was chosen; "system" follows the device, also while the app is open. */
+  choice: ThemeChoice;
+  setChoice: (choice: ThemeChoice) => void;
+  /** Quick switch between light and dark; counts as a choice. */
   toggleTheme: () => void;
 }
 
@@ -20,17 +29,24 @@ const STORAGE_KEY = "theme";
 const META_COLORS: Record<Theme, string> = { light: "#f6f7f9", dark: "#010102" };
 let pendingThemeRaf: number | null = null;
 
-/** Reads what public/theme-init.js already applied before the first paint. */
-function initialTheme(): Theme {
-  if (document.documentElement.classList.contains("dark")) return "dark";
-  if (document.documentElement.classList.contains("light")) return "light";
+/** Only somebody's choice is stored; nothing stored means "follow the system". */
+function storedChoice(): ThemeChoice {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === "light" || saved === "dark") return saved;
   } catch {
     // storage unavailable
   }
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return "system";
+}
+
+function storeChoice(choice: ThemeChoice) {
+  try {
+    if (choice === "system") localStorage.removeItem(STORAGE_KEY);
+    else localStorage.setItem(STORAGE_KEY, choice);
+  } catch {
+    // storage unavailable: the choice lasts until the page is closed
+  }
 }
 
 export function applyTheme(theme: Theme) {
@@ -59,19 +75,24 @@ export function applyTheme(theme: Theme) {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [choice, setChoiceState] = useState<ThemeChoice>(storedChoice);
+  const systemDark = useMediaQuery("(prefers-color-scheme: dark)");
+  const theme: Theme = choice === "system" ? (systemDark ? "dark" : "light") : choice;
 
-  useEffect(() => {
-    applyTheme(theme);
-    try {
-      localStorage.setItem(STORAGE_KEY, theme);
-    } catch {
-      // storage unavailable
-    }
-  }, [theme]);
+  useEffect(() => applyTheme(theme), [theme]);
 
-  const toggleTheme = useCallback(() => setTheme((t) => (t === "light" ? "dark" : "light")), []);
-  const value = useMemo(() => ({ theme, toggleTheme }), [theme, toggleTheme]);
+  const setChoice = useCallback((next: ThemeChoice) => {
+    storeChoice(next);
+    setChoiceState(next);
+  }, []);
+  const toggleTheme = useCallback(
+    () => setChoice(theme === "light" ? "dark" : "light"),
+    [setChoice, theme],
+  );
+  const value = useMemo(
+    () => ({ theme, choice, setChoice, toggleTheme }),
+    [theme, choice, setChoice, toggleTheme],
+  );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 

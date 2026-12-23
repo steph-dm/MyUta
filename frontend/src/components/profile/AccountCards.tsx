@@ -20,6 +20,7 @@ import { Label } from "@/components/ui/label";
 import { FieldError, MachinePicker } from "@/components/shared";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import LanguageSelector from "@/components/shared/LanguageSelector";
+import ThemeSelector from "@/components/shared/ThemeSelector";
 import { useAuth } from "@/contexts/AuthContext";
 import { useServerInfo } from "@/hooks/useServerInfo";
 import { trackEvent } from "@/lib/analytics";
@@ -95,6 +96,11 @@ export function PersonalInfoCard({ user }: { user: UserFieldsFragment }) {
             <span className="text-sm font-medium">{t("preferences.language")}</span>
             <p className="text-sm text-muted-foreground">{t("preferences.languageDesc")}</p>
             <LanguageSelector className="text-sm" />
+          </div>
+          <div className="space-y-2">
+            <span className="text-sm font-medium">{t("common:theme")}</span>
+            <p className="text-sm text-muted-foreground">{t("preferences.themeDesc")}</p>
+            <ThemeSelector className="text-sm" />
           </div>
           <div className="flex justify-end">
             <Button type="submit" disabled={loading}>

@@ -35,6 +35,12 @@
     "en": "English",
     "ja": "日本語"
   },
+  "theme": "Theme",
+  "themes": {
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
+  },
   "genres": {
     "ANIME": "Anime",
     "CLASSICAL": "Classical",

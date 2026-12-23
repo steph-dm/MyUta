@@ -71,11 +71,12 @@ describe("selected controls", () => {
   });
 
   it("the dark mode switch", () => {
-    document.documentElement.classList.add("dark");
+    localStorage.setItem("theme", "dark");
     renderWithProviders(<ThemeToggle />);
     const toggle = screen.getByRole("switch");
     expect(toggle).toBeChecked();
     expectTinted(toggle);
+    localStorage.removeItem("theme");
     document.documentElement.className = "";
   });
 });
