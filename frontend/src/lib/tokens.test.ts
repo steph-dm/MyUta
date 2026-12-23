@@ -30,13 +30,15 @@ describe("Linear Obsidian canonical token parity", () => {
     expect(indexCss).not.toContain(".obsidian-beam");
   });
 
-  it("uses light-safe --k-scrim, 90dvh scroll clamping, mx-3, and >=44px touch targets", () => {
+  it("uses light-safe --k-scrim, 90dvh scroll clamping, even 12px gutters, and >=44px touch targets", () => {
     for (const rel of ["components/ui/dialog.tsx", "components/ui/alert-dialog.tsx"]) {
       const code = src(rel);
       expect(code).toContain("bg-[var(--k-scrim)]");
       expect(code).toContain("max-h-[90dvh]");
       expect(code).toContain("overflow-y-auto");
-      expect(code).toContain("mx-3");
+      // 12px each side comes from the width; a margin would shift the centred dialog sideways
+      expect(code).toContain("left-[50%] top-[50%] z-50 grid w-[calc(100%-1.5rem)]");
+      expect(code).not.toMatch(/\bm[xlr]-\d/);
       expect(code).not.toContain("bg-[#010102]/80");
     }
     expect(src("components/ui/dialog.tsx")).toContain("h-11 w-11");
