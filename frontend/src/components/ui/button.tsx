@@ -18,6 +18,9 @@ const buttonVariants = cva(
         secondary:
           "border border-border bg-[var(--k-raised)] text-foreground hover:bg-[var(--k-surface-4)]",
         ghost: "text-muted-foreground hover:bg-[var(--k-raised)] hover:text-foreground",
+        // on, chosen or playing: tinted, because solid colour means "do this"
+        selected:
+          "border border-[var(--k-primary-ring)] bg-[var(--k-primary-tint)] text-[var(--k-primary-light)] hover:border-[var(--k-primary-light)]",
         link: "text-[var(--k-primary-light)] underline-offset-4 hover:underline",
       },
       size: {

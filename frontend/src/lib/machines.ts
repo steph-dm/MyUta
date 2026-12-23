@@ -9,10 +9,8 @@ export interface MachineMeta {
   label: string;
   short: string;
   kind: "venue" | "home";
-  /** Badge colours. */
+  /** Badge colours, also for the selected machine. */
   badge: string;
-  /** Selected button colours. */
-  button: string;
   /** Section border. */
   border: string;
   /** Icon/text accent. */
@@ -30,8 +28,6 @@ export const MACHINES: Record<MachineType, MachineMeta> = {
     kind: "venue",
     badge:
       "bg-[#eef0fd] text-[#434eb3] border-[#c5cbf8] dark:bg-[#5e6ad2]/15 dark:text-[#9da7ff] dark:border-[#828fff]/35",
-    button:
-      "bg-[#4f5bc2] text-white border-[#4f5bc2] hover:bg-[#434eb3] dark:bg-[#5e6ad2] dark:border-[#5e6ad2] dark:text-white dark:hover:bg-[#535fc7]",
     border: "border-[#cfd4f7] dark:border-[#5e6ad2]/30",
     accent: "text-[#434eb3] dark:text-[#828fff]",
     hex: "#6e7bf2",
@@ -43,8 +39,6 @@ export const MACHINES: Record<MachineType, MachineMeta> = {
     kind: "venue",
     badge:
       "bg-[#fef4ea] text-[#9a4e13] border-[#f4cca3] dark:bg-[#e5995c]/15 dark:text-[#f0ae76] dark:border-[#e5995c]/35",
-    button:
-      "bg-[#9a4e13] text-white border-[#9a4e13] hover:bg-[#82400f] dark:bg-[#a85517] dark:border-[#a85517] dark:text-white dark:hover:bg-[#914812]",
     border: "border-[#f4cca3] dark:border-[#e5995c]/30",
     accent: "text-[#9a4e13] dark:text-[#e5995c]",
     hex: "#e5995c",
@@ -56,8 +50,6 @@ export const MACHINES: Record<MachineType, MachineMeta> = {
     kind: "home",
     badge:
       "bg-[#ecfdf3] text-[#166534] border-[#a7e8c3] dark:bg-[#27a644]/15 dark:text-[#4cc38a] dark:border-[#27a644]/35",
-    button:
-      "bg-[#166534] text-white border-[#166534] hover:bg-[#14532d] dark:bg-[#1e8036] dark:border-[#1e8036] dark:text-white dark:hover:bg-[#196d2e]",
     border: "border-[#b5ebc9] dark:border-[#27a644]/30",
     accent: "text-[#166534] dark:text-[#4cc38a]",
     hex: "#27a644",

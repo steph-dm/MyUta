@@ -287,11 +287,11 @@ export function MachinePicker({
             role="radio"
             aria-checked={selected}
             size="sm"
-            variant={selected ? "default" : "ghost"}
+            variant={selected ? "selected" : "ghost"}
             className={cn(
               "min-h-11 px-1.5 text-xs sm:text-sm font-medium",
               !selected && "text-muted-foreground hover:text-foreground hover:bg-control",
-              selected && m && MACHINES[m].button,
+              selected && m && MACHINES[m].badge,
             )}
             tabIndex={focusable ? 0 : -1}
             onKeyDown={(e) => {
@@ -493,7 +493,7 @@ export function PlayButton({
   return (
     <Button
       type="button"
-      variant={playing ? "default" : "outline"}
+      variant={playing ? "selected" : "outline"}
       size="sm"
       className={cn("h-8 w-8 p-0", className)}
       aria-pressed={playing}

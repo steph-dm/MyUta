@@ -108,7 +108,7 @@ export default function Artists() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button
-            variant={favoritesOnly ? "default" : "outline"}
+            variant={favoritesOnly ? "selected" : "outline"}
             size="sm"
             className="h-9 gap-1"
             aria-pressed={favoritesOnly}

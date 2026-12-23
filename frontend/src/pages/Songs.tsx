@@ -114,7 +114,7 @@ export default function Songs() {
             <GenrePicker values={genres} onChange={reset(setGenres)} />
           </div>
           <Button
-            variant={favoritesOnly ? "default" : "outline"}
+            variant={favoritesOnly ? "selected" : "outline"}
             size="sm"
             className="h-9 gap-1"
             aria-pressed={favoritesOnly}

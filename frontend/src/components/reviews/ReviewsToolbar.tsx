@@ -64,7 +64,7 @@ export default function ReviewsToolbar({
           <Popover>
             <PopoverTrigger asChild>
               <Button
-                variant={state.datePreset ? "default" : "outline"}
+                variant={state.datePreset ? "selected" : "outline"}
                 size="sm"
                 className="h-9 gap-1"
               >
@@ -79,7 +79,7 @@ export default function ReviewsToolbar({
                     key={p ?? "any"}
                     role="radio"
                     aria-checked={state.datePreset === p}
-                    variant={state.datePreset === p ? "default" : "ghost"}
+                    variant={state.datePreset === p ? "selected" : "ghost"}
                     size="sm"
                     className="w-full justify-start"
                     onClick={() => state.setDatePreset(p)}
@@ -119,7 +119,7 @@ export default function ReviewsToolbar({
             </PopoverContent>
           </Popover>
           <Button
-            variant={state.scoreSort ? "default" : "outline"}
+            variant={state.scoreSort ? "selected" : "outline"}
             size="sm"
             className="h-9 gap-1"
             onClick={() => state.setScoreSort(nextSort)}
