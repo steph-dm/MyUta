@@ -1,12 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { DASHBOARD } from "@/graphql/reviews";
 import { renderWithProviders } from "@/test/utils";
 import Dashboard from "@/pages/Dashboard";
 import Demo from "@/pages/Demo";
-import { lyricVocabUrl, staleBelowGoalDays } from "@/lib/songPolish";
+import { daysSinceDay, lyricVocabUrl, staleBelowGoalDays } from "@/lib/songPolish";
 
 describe("songPolish helpers", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("counts days in the singer's own time zone (a morning in Japan is still yesterday in UTC)", () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    const morning = new Date("2026-12-24T07:30:00+09:00");
+    expect(daysSinceDay("2026-11-24", morning)).toBe(30);
+    expect(daysSinceDay("2026-12-24", morning)).toBe(0);
+  });
+
   it("flags below-goal songs unpractised for 30+ days and ignores achieved or recent goals", () => {
     const now = new Date("2026-12-22T12:00:00Z");
     expect(
