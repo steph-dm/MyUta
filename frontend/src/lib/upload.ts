@@ -1,6 +1,6 @@
 import type { TypedDocumentNode } from "@graphql-typed-document-node/core";
 import { print, type GraphQLFormattedError } from "graphql";
-import { CLIENT_HEADER, GRAPHQL_URL, sessionEvents } from "./apollo";
+import { GRAPHQL_URL, isAccountChanged, requestHeaders, sessionEvents } from "./apollo";
 import { UploadError } from "./errors";
 
 const DEFAULT_MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -28,7 +28,7 @@ export async function uploadMutation<TData, TVars extends Record<string, unknown
     res = await fetch(GRAPHQL_URL, {
       method: "POST",
       credentials: "include",
-      headers: CLIENT_HEADER,
+      headers: requestHeaders(),
       body,
     });
   } catch {
@@ -40,6 +40,7 @@ export async function uploadMutation<TData, TVars extends Record<string, unknown
     errors?: GraphQLFormattedError[];
   };
   if (json.errors?.length) {
+    if (isAccountChanged(json.errors)) sessionEvents.emit("switched");
     if (json.errors.some((e) => e.extensions?.code === "UNAUTHENTICATED")) {
       sessionEvents.emit("expired");
     }

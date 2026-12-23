@@ -2,15 +2,22 @@ import { ApolloClient, ApolloLink, gql, InMemoryCache, Observable, useQuery } fr
 import { ApolloProvider } from "@apollo/client/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import { CHANGE_EMAIL, ME } from "@/graphql/account";
 import { createApolloClient, sessionEvents } from "@/lib/apollo";
+import { leavePage } from "@/lib/accountPage";
 import { AuthProvider, useAuth } from "./AuthContext";
+import { ThemeProvider } from "./ThemeContext";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import { EmailCard } from "@/components/profile/AccountCards";
 import ResetPassword from "@/pages/auth/ResetPassword";
 import { renderWithProviders, serverInfoMock, testUser } from "@/test/utils";
+
+vi.mock("@/lib/accountPage", async (original) => ({
+  ...(await original<typeof import("@/lib/accountPage")>()),
+  leavePage: vi.fn(),
+}));
 
 const LIBRARY = gql`
   query Library {
@@ -170,98 +177,265 @@ describe("EmailCard Google-only confirmation persistence", () => {
   });
 });
 
-describe("Leaving an account", () => {
+describe("One page load, one account", () => {
   const other = { ...testUser, id: "u2", email: "hanako@example.com", name: "花子" };
+  const leave = vi.mocked(leavePage);
+  type Answer = "ok" | "error" | "false" | "never";
 
-  /** A signed-in page with a private query and a text field, on a server whose user can change. */
-  function setup() {
-    const server: { user: typeof testUser | null } = { user: testUser };
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    leave.mockClear();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.documentElement.style.visibility = "";
+  });
+
+  /** A signed-in page with a private query and a text field, on a server the test controls. */
+  function setup(start: Partial<{ user: typeof testUser | null; logout: Answer }> = {}) {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const server = { user: testUser as typeof testUser | null, logout: "ok" as Answer, ...start };
+    const calls: string[] = [];
     const link = new ApolloLink(
       ({ operationName }) =>
         new Observable((observer) => {
+          calls.push(operationName);
+          const answer = (data: Record<string, unknown>) => {
+            observer.next({ data });
+            observer.complete();
+          };
           queueMicrotask(() => {
             if (operationName === "Logout") {
-              server.user = null;
-              observer.next({ data: { logout: true } });
-            } else if (operationName === "Me") observer.next({ data: { me: server.user } });
-            else
-              observer.next({
-                data: { probe: `library of ${server.user?.name ?? "nobody"}` },
-              });
-            observer.complete();
+              if (server.logout === "error") observer.error(new Error("offline"));
+              else if (server.logout !== "never") {
+                if (server.logout === "ok") server.user = null;
+                answer({ logout: server.logout === "ok" });
+              }
+            } else if (operationName === "Me") answer({ me: server.user });
+            else answer({ probe: `library of ${server.user?.name ?? "nobody"}` });
           });
         }),
     );
     const client = new ApolloClient({ link, cache: new InMemoryCache() });
     function Page() {
-      const { user, logout, signedIn } = useAuth();
+      const { user, logout, signedIn, sessionExpired } = useAuth();
       const { data } = useQuery<{ probe: string }>(LIBRARY);
       return (
         <>
           <p>{`signed in as ${user?.name}`}</p>
           <p>{data?.probe}</p>
+          <output data-testid="expired">{String(sessionExpired)}</output>
           <input aria-label="notes" />
           <button onClick={() => void logout()}>log out</button>
-          <button
-            onClick={() => {
-              server.user = other;
-              void signedIn(other);
-            }}
-          >
-            switch
-          </button>
+          <button onClick={() => void signedIn(other)}>switch</button>
           <button onClick={() => void signedIn(testUser)}>sign in again</button>
         </>
       );
     }
-    render(
+    const view = render(
       <ApolloProvider client={client}>
-        <AuthProvider>
-          <MemoryRouter initialEntries={["/reviews"]}>
-            <Routes>
-              <Route
-                path="/reviews"
-                element={
-                  <ProtectedRoute>
-                    <Page />
-                  </ProtectedRoute>
-                }
-              />
-              <Route path="/login" element={<div>login-page</div>} />
-            </Routes>
-          </MemoryRouter>
-        </AuthProvider>
+        <ThemeProvider>
+          <AuthProvider>
+            <MemoryRouter initialEntries={["/reviews"]}>
+              <Routes>
+                <Route
+                  path="/reviews"
+                  element={
+                    <ProtectedRoute>
+                      <Page />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route path="/login" element={<div>login-page</div>} />
+              </Routes>
+            </MemoryRouter>
+          </AuthProvider>
+        </ThemeProvider>
       </ApolloProvider>,
     );
-    return client;
+    return { server, calls, view };
   }
+  const ready = () => screen.findByText("library of 太郎");
+  const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  const inOtherTab = (marker: string) => {
+    localStorage.setItem("myuta-account", marker);
+    window.dispatchEvent(new StorageEvent("storage", { key: "myuta-account", newValue: marker }));
+  };
 
-  it("logs out of the UI as well: the page and its data are gone", async () => {
-    const client = setup();
-    await screen.findByText("library of 太郎");
-    fireEvent.click(screen.getByRole("button", { name: "log out" }));
-    expect(await screen.findByText("login-page")).toBeInTheDocument();
+  it("hides everything while signing out and loads the login page once it is confirmed", async () => {
+    setup();
+    await ready();
+    click("log out");
+    expect(screen.getByRole("status")).toHaveTextContent("Logging out");
     expect(screen.queryByText(/太郎/)).not.toBeInTheDocument();
-    expect(JSON.stringify(client.cache.extract())).not.toContain("太郎");
+    expect(leave).not.toHaveBeenCalled();
+    await waitFor(() => expect(leave).toHaveBeenCalledWith("/login"));
+    expect(localStorage.getItem("myuta-account")).toBe("");
+    expect(sessionStorage.getItem("myuta-signing-out")).toBeNull();
   });
 
-  it("shows only the new account after someone else signs in", async () => {
-    setup();
-    await screen.findByText("library of 太郎");
-    fireEvent.change(screen.getByLabelText("notes"), { target: { value: "private" } });
-    fireEvent.click(screen.getByRole("button", { name: "switch" }));
-    expect(await screen.findByText("signed in as 花子")).toBeInTheDocument();
-    expect(await screen.findByText("library of 花子")).toBeInTheDocument();
-    expect(screen.queryByText(/太郎/)).not.toBeInTheDocument();
-    expect(screen.getByLabelText("notes")).toHaveValue("");
+  it.each(["error", "false"] as const)(
+    "never looks signed out when the server did not confirm it (%s)",
+    async (answer) => {
+      const { server } = setup({ logout: answer });
+      await ready();
+      click("log out");
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "anyone using this browser can open your account",
+      );
+      expect(
+        screen.getByRole("heading", { name: "You are still signed in on this browser" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/太郎/)).not.toBeInTheDocument();
+      expect(leave).not.toHaveBeenCalled();
+
+      click("Log out again"); // still failing: the screen stays
+      await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+      expect(leave).not.toHaveBeenCalled();
+
+      server.logout = "ok";
+      click("Log out again");
+      await waitFor(() => expect(leave).toHaveBeenCalledWith("/login"));
+    },
+  );
+
+  it("gives up waiting for a server that does not answer", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    setup({ logout: "never" });
+    await ready();
+    click("log out");
+    await waitFor(() => expect(timeout).toHaveBeenCalledWith(10_000));
+    expect(screen.getByRole("status")).toHaveTextContent("Logging out");
   });
 
-  it("keeps what was typed when the same account signs in again", async () => {
+  it("goes back to the account on request, or leaves if the session is gone after all", async () => {
+    const { server } = setup({ logout: "error" });
+    await ready();
+    click("log out");
+    await screen.findByRole("alert");
+    click("Go back to my account");
+    expect(await screen.findByText("signed in as 太郎")).toBeInTheDocument();
+    expect(sessionStorage.getItem("myuta-signing-out")).toBeNull();
+    expect(leave).not.toHaveBeenCalled();
+
+    click("log out");
+    await screen.findByRole("alert");
+    server.user = null; // the first request had arrived, only its answer was lost
+    click("Go back to my account");
+    await waitFor(() => expect(leave).toHaveBeenCalledWith("/login"));
+  });
+
+  it("continues an unconfirmed sign-out after a reload, without showing the account", async () => {
+    sessionStorage.setItem("myuta-signing-out", "u1");
+    const { calls } = setup({ logout: "error" });
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(calls).toContain("Logout");
+    expect(calls).not.toContain("Library");
+  });
+
+  it("does not show another account's failed sign-out to whoever signs in next", async () => {
+    sessionStorage.setItem("myuta-signing-out", "somebody-else");
+    const { calls } = setup();
+    await ready();
+    expect(calls).not.toContain("Logout");
+    expect(sessionStorage.getItem("myuta-signing-out")).toBeNull();
+  });
+
+  it("follows a sign-out or another sign-in in a different tab", async () => {
     setup();
-    await screen.findByText("library of 太郎");
+    await ready();
+    inOtherTab("u1");
+    expect(leave).not.toHaveBeenCalled();
+    inOtherTab("");
+    expect(leave).toHaveBeenLastCalledWith("/login");
+    inOtherTab("u2");
+    expect(leave).toHaveBeenLastCalledWith("/dashboard");
+    expect(sessionStorage.getItem("myuta-switched")).toBe("1");
+  });
+
+  it("checks again when a sleeping tab becomes visible", async () => {
+    setup();
+    await ready();
+    localStorage.setItem("myuta-account", "u2"); // no storage event arrived
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(leave).toHaveBeenLastCalledWith("/dashboard");
+  });
+
+  it("keeps the page and its text when storage says nothing", async () => {
+    setup();
+    await ready();
     fireEvent.change(screen.getByLabelText("notes"), { target: { value: "long note" } });
-    fireEvent.click(screen.getByRole("button", { name: "sign in again" }));
-    await screen.findByText("library of 太郎");
+    localStorage.removeItem("myuta-account");
+    window.dispatchEvent(new StorageEvent("storage", { key: null }));
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(leave).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("notes")).toHaveValue("long note");
+  });
+
+  it("restores a page from the back/forward cache only for the same account", async () => {
+    const root = document.documentElement;
+    const restore = () => {
+      const e = new Event("pageshow") as Event & { persisted: boolean };
+      Object.defineProperty(e, "persisted", { value: true });
+      window.dispatchEvent(e);
+    };
+    setup();
+    await ready();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(root.style.visibility).toBe("hidden");
+    restore();
+    expect(leave).not.toHaveBeenCalled();
+    expect(root.style.visibility).toBe("");
+
+    window.dispatchEvent(new Event("pagehide"));
+    localStorage.setItem("myuta-account", "");
+    restore();
+    expect(leave).toHaveBeenLastCalledWith("/login");
+  });
+
+  it("loads the page again when the server says another account is signed in", async () => {
+    setup();
+    await ready();
+    sessionEvents.emit("switched");
+    expect(leave).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("does not trust its own answer when another tab signed in meanwhile", async () => {
+    setup();
+    localStorage.setItem("myuta-account", "u2"); // written while Me was on its way
+    await waitFor(() => expect(leave).toHaveBeenCalled());
+    expect(localStorage.getItem("myuta-account")).toBe("u2");
+  });
+
+  it("says whose account it is after a switch", async () => {
+    const info = vi.spyOn(toast, "info").mockImplementation(() => "");
+    sessionStorage.setItem("myuta-switched", "1");
+    setup();
+    await ready();
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(info.mock.calls[0]![0]).toContain("signed in as 太郎");
+    expect(sessionStorage.getItem("myuta-switched")).toBeNull();
+  });
+
+  it("starts over when somebody else signs in on the re-login dialog", async () => {
+    setup();
+    await ready();
+    click("switch");
+    expect(leave).toHaveBeenCalledWith("/dashboard");
+    expect(screen.queryByText("signed in as 花子")).not.toBeInTheDocument();
+    expect(localStorage.getItem("myuta-account")).toBe("u2");
+  });
+
+  it("keeps what was typed when the session expires and the same account signs in again", async () => {
+    setup();
+    await ready();
+    fireEvent.change(screen.getByLabelText("notes"), { target: { value: "long note" } });
+    sessionEvents.emit("expired");
+    await waitFor(() => expect(screen.getByTestId("expired")).toHaveTextContent("true"));
+    click("sign in again");
+    await waitFor(() => expect(screen.getByTestId("expired")).toHaveTextContent("false"));
+    expect(leave).not.toHaveBeenCalled();
     expect(screen.getByLabelText("notes")).toHaveValue("long note");
   });
 });

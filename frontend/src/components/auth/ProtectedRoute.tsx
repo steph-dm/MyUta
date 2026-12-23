@@ -1,13 +1,14 @@
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/contexts/AuthContext";
+import SignOutScreen from "@/components/auth/SignOutScreen";
 import { ErrorState, PageSkeleton } from "@/components/shared/chrome";
 
 /** Sends signed-out visitors to /login and brings them back afterwards (?next=). */
 export default function ProtectedRoute({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
-  const { user, loading, unavailable, retry } = useAuth();
+  const { user, loading, unavailable, retry, signOut } = useAuth();
   const location = useLocation();
   if (loading) {
     return (
@@ -27,8 +28,9 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
     const next = location.pathname + location.search;
     return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
   }
-  // Another account starts with fresh pages: no rows, selections or form text carry over.
-  return <Fragment key={user.id}>{children}</Fragment>;
+  // Until the server confirms a sign-out, nothing of the account is on screen.
+  if (signOut) return <SignOutScreen phase={signOut} />;
+  return <>{children}</>;
 }
 
 /** Only same-site paths are accepted as a redirect target (no //host, \\host or control chars). */

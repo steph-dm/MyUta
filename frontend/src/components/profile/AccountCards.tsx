@@ -361,7 +361,7 @@ export function PasswordCard({
 
 export function SessionsCard() {
   const { t } = useTranslation("profile");
-  const { logout } = useAuth();
+  const { signedOut } = useAuth();
   const [run, { loading }] = useMutation(LOGOUT_EVERYWHERE);
   return (
     <Card>
@@ -383,7 +383,7 @@ export function SessionsCard() {
               return;
             }
             trackEvent({ name: "logout_everywhere" });
-            await logout();
+            signedOut(); // the server has ended this session too
           }}
         >
           {t("sessions.submit")}
@@ -402,7 +402,7 @@ export function DeleteAccountCard({
 }) {
   const { t } = useTranslation("profile");
   const id = useId();
-  const { logout } = useAuth();
+  const { signedOut } = useAuth();
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string>();
@@ -416,7 +416,7 @@ export function DeleteAccountCard({
     try {
       await remove({ variables: { password: googleOnly ? null : password } });
       setOpen(false);
-      await logout();
+      signedOut();
     } catch (err) {
       setError(errorMessage(err, t));
     }

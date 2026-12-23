@@ -5,17 +5,26 @@ import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { leavePage, setAccountMarker } from "@/lib/accountPage";
+import { CLIENT_HEADER, isAccountChanged, requestHeaders, sessionEvents } from "@/lib/apollo";
 
 type Methods = { enabled: boolean; linked?: boolean; password?: boolean; proof?: boolean };
 async function request(action: string, params: Record<string, string> = {}) {
   const res = await fetch("/api/auth/google", {
     method: "POST",
     credentials: "include",
-    headers: { "Content-Type": "application/json", "X-MyUta-Client": "web" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(action === "login" ? CLIENT_HEADER : requestHeaders()),
+    },
     body: JSON.stringify({ action, ...params }),
     cache: "no-store",
   });
-  if (!res.ok) throw new Error("Google");
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { errors?: object[] };
+    if (isAccountChanged(body.errors)) sessionEvents.emit("switched");
+    throw new Error("Google");
+  }
   return res.status === 204 ? {} : await res.json();
 }
 export function useMethods(userId = "", version = 0) {
@@ -75,7 +84,10 @@ export function GoogleControl({ methods, next }: { methods?: Methods; next?: str
         password,
       });
       setPassword("");
-      location.assign(action === "disconnect" ? "/login" : data.url);
+      if (action === "disconnect") {
+        setAccountMarker(""); // the server ended every session
+        leavePage("/login");
+      } else location.assign(data.url);
     } catch {
       setSubmitFailed(true);
       setBusy(false);

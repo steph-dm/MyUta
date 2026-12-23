@@ -135,13 +135,22 @@
       "CSRF_HEADER_MISSING": "The request was blocked. Reload the page.",
       "QUERY_TOO_DEEP": "The request is too complex.",
       "TOO_MANY_FIELDS": "The request is too complex.",
-      "INVALID_ID": "Not found."
+      "INVALID_ID": "Not found.",
+      "ACCOUNT_CHANGED": "Another account is now signed in on this browser. Nothing was saved."
     }
   },
   "session": {
     "expiredTitle": "Your session has ended",
     "expiredDesc": "Sign in again to continue. What you typed on this page is kept.",
-    "unavailable": "The server cannot be reached right now. Your data is safe; please retry in a moment."
+    "unavailable": "The server cannot be reached right now. Your data is safe; please retry in a moment.",
+    "switched": "This browser is now signed in as {{name}}. Anything not saved on the previous page was discarded."
+  },
+  "signOut": {
+    "pending": "Logging out…",
+    "failedTitle": "You are still signed in on this browser",
+    "failedDesc": "The server did not confirm the log-out. Until it does, anyone using this browser can open your account. Please try again before you leave.",
+    "retry": "Log out again",
+    "stay": "Go back to my account"
   },
   "player": {
     "title": "Player",

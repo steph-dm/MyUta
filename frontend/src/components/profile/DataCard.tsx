@@ -15,7 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { CLIENT_HEADER, sessionEvents } from "@/lib/apollo";
+import { isAccountChanged, requestHeaders, sessionEvents } from "@/lib/apollo";
 import { trackEvent } from "@/lib/analytics";
 import { downloadBlob, filenameFromDisposition } from "@/lib/download";
 import { errorMessage, UploadError } from "@/lib/errors";
@@ -40,7 +40,7 @@ export default function DataCard() {
       try {
         res = await fetch(`/export?format=${format}`, {
           credentials: "include",
-          headers: CLIENT_HEADER,
+          headers: requestHeaders(),
         });
       } catch {
         sessionEvents.emit("unavailable");
@@ -53,6 +53,7 @@ export default function DataCard() {
           errors?: { message: string; extensions?: Record<string, unknown> }[];
         };
         const errors = body.errors ?? [];
+        if (isAccountChanged(errors)) sessionEvents.emit("switched");
         if (res.status === 401 || errors.some((e) => e.extensions?.code === "UNAUTHENTICATED")) {
           sessionEvents.emit("expired");
         }

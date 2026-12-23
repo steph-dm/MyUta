@@ -1,10 +1,29 @@
-import { ApolloClient, createHttpLink, from, InMemoryCache } from "@apollo/client";
+import { ApolloClient, ApolloLink, createHttpLink, from, InMemoryCache } from "@apollo/client";
 import { onError } from "@apollo/client/link/error";
+import { ME } from "@/graphql/account";
 
 export const GRAPHQL_URL = import.meta.env.VITE_GRAPHQL_URL ?? "/graphql";
 
 /** Sent with every API request; the server rejects requests without it (CSRF protection). */
 export const CLIENT_HEADER = { "X-MyUta-Client": "web" } as const;
+
+let pageAccount: () => string | undefined = () => undefined;
+
+/**
+ * Headers of every request a signed-in page makes. X-MyUta-User names the account the page
+ * is showing. The server refuses the request (reason ACCOUNT_CHANGED) when the session cookie
+ * belongs to another account by now, so a page left open in another tab cannot read or change
+ * that account's data.
+ */
+export function requestHeaders(): Record<string, string> {
+  const id = pageAccount();
+  return id ? { ...CLIENT_HEADER, "X-MyUta-User": id } : { ...CLIENT_HEADER };
+}
+
+/** True when the server refused a request because another account is signed in by now. */
+export const isAccountChanged = (
+  errors: readonly { extensions?: Record<string, unknown> }[] | undefined,
+) => !!errors?.some((e) => e.extensions?.reason === "ACCOUNT_CHANGED");
 
 type Listener = () => void;
 
@@ -15,10 +34,12 @@ type Listener = () => void;
 export const sessionEvents = {
   expired: new Set<Listener>(),
   unavailable: new Set<Listener>(),
-  emit(kind: "expired" | "unavailable") {
+  /** Another account is signed in on this browser by now. */
+  switched: new Set<Listener>(),
+  emit(kind: "expired" | "unavailable" | "switched") {
     this[kind].forEach((l) => l());
   },
-  on(kind: "expired" | "unavailable", l: Listener) {
+  on(kind: "expired" | "unavailable" | "switched", l: Listener) {
     this[kind].add(l);
     return () => {
       this[kind].delete(l);
@@ -26,23 +47,38 @@ export const sessionEvents = {
   },
 };
 
-// Operations where UNAUTHENTICATED is an expected answer, not an expired session.
-const AUTH_OPERATIONS = new Set([
+// Signing in or redeeming a link from an e-mail works whoever is signed in.
+const SIGN_IN_OPERATIONS = new Set([
   "Login",
   "Register",
-  "Me",
   "ResetPassword",
   "VerifyEmail",
   "RequestPasswordReset",
 ]);
+// Operations where UNAUTHENTICATED is an expected answer, not an expired session.
+const AUTH_OPERATIONS = new Set([...SIGN_IN_OPERATIONS, "Me"]);
+
+const accountLink = new ApolloLink((operation, forward) => {
+  if (!SIGN_IN_OPERATIONS.has(operation.operationName))
+    operation.setContext((context: { headers?: Record<string, string> }) => ({
+      headers: { ...context.headers, ...requestHeaders() },
+    }));
+  return forward(operation);
+});
 
 const errorLink = onError(({ graphQLErrors, networkError, operation }) => {
+  if (isAccountChanged(graphQLErrors)) {
+    sessionEvents.emit("switched");
+    return;
+  }
   if (
     graphQLErrors?.some((e) => e.extensions?.code === "UNAUTHENTICATED") &&
     !AUTH_OPERATIONS.has(operation.operationName)
   ) {
     sessionEvents.emit("expired");
   }
+  // A failed sign-out has its own screen, which says what this means.
+  if (operation.operationName === "Logout") return;
   const status = (networkError as { statusCode?: number } | null)?.statusCode;
   const isMe = operation.operationName === "Me";
   if (
@@ -66,8 +102,8 @@ const httpLink = createHttpLink({
 });
 
 export function createApolloClient() {
-  return new ApolloClient({
-    link: from([errorLink, httpLink]),
+  const client = new ApolloClient({
+    link: from([errorLink, accountLink, httpLink]),
     cache: new InMemoryCache({
       typePolicies: {
         // Pages are cached per (filter, sort, limit, offset); no merging needed.
@@ -81,4 +117,6 @@ export function createApolloClient() {
       watchQuery: { fetchPolicy: "cache-and-network", nextFetchPolicy: "cache-first" },
     },
   });
+  pageAccount = () => client.cache.readQuery({ query: ME })?.me?.id;
+  return client;
 }
