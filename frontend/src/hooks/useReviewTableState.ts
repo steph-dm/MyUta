@@ -1,5 +1,6 @@
-import { useCallback, useDeferredValue, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { Genre, ReviewFilter, ReviewSort } from "@/gql/graphql";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { addDays, todayISO } from "@/lib/dates";
 import { PAGE_SIZES } from "@/lib/utils";
 
@@ -17,7 +18,7 @@ export function useReviewTableState(baseFilter: ReviewFilter = {}) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSizeRaw] = useState<number>(PAGE_SIZES[0]);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
-  const deferredSearch = useDeferredValue(search);
+  const deferredSearch = useDebouncedValue(search);
 
   // Every filter change goes back to the first page.
   const setSearch = useCallback((v: string) => {
@@ -87,7 +88,8 @@ export function useReviewTableState(baseFilter: ReviewFilter = {}) {
   );
   const sort: ReviewSort =
     scoreSort === "desc" ? "SCORE_DESC" : scoreSort === "asc" ? "SCORE_ASC" : "DATE_DESC";
-  const hasFilters = !!(search || genres.length || datePreset);
+  // until a cleared search settles, the rows on screen are still the filtered ones
+  const hasFilters = !!(search || deferredSearch || genres.length || datePreset);
 
   /** Removes selected ids that are no longer on the page (instead of clearing everything). */
   const pruneSelection = useCallback((visibleIds: readonly string[]) => {

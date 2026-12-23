@@ -53,7 +53,13 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
   const state = useReviewTableState(baseFilter);
   const [editing, setEditing] = useState<ReviewWithSongFragment | null>(null);
   const [deleting, setDeleting] = useState<string[] | null>(null);
-  const { data, loading, error, refetch } = useQuery(REVIEWS, {
+  const {
+    data: fresh,
+    previousData,
+    loading,
+    error,
+    refetch,
+  } = useQuery(REVIEWS, {
     variables: {
       filter: state.filter,
       sort: state.sort,
@@ -62,6 +68,9 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
     },
   });
   const [deleteReviews, { loading: deletingBusy }] = useMutation(DELETE_REVIEWS, {
+  // Keep the current rows on screen while the next page or filter loads.
+  const held = loading && previousData?.reviews.items.length ? previousData : undefined;
+  const data = fresh ?? held;
     refetchQueries: REVIEW_LISTS,
   });
   const items = useMemo(() => data?.reviews.items ?? [], [data]);
@@ -177,7 +186,7 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" aria-busy={(loading && !fresh) || undefined}>
       <ReviewsToolbar state={state} total={total} hideSong={hideSong} />
       {!readOnly && state.selected.size > 0 && (
         <Button

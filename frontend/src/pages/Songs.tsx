@@ -1,4 +1,4 @@
-import { lazy, Suspense, useDeferredValue, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useQuery } from "@apollo/client";
 import { useTranslation } from "react-i18next";
 import { Heart, Music, Plus, Search } from "lucide-react";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { EmptyState, ErrorState, GenrePicker, ListSkeleton, Pagination } from "@/components/shared";
 import SongCard from "@/components/songs/SongCard";
 import EditSongDialog from "@/components/songs/EditSongDialog";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useFavorite } from "@/hooks/useFavorite";
 import { PAGE_SIZES } from "@/lib/utils";
 
@@ -35,9 +36,15 @@ export default function Songs() {
     setLogMounted(true);
     setLogOpen(true);
   };
-  const deferred = useDeferredValue(search);
+  const deferred = useDebouncedValue(search);
   const favorite = useFavorite();
-  const { data, loading, error, refetch } = useQuery(SONGS, {
+  const {
+    data: fresh,
+    previousData,
+    loading,
+    error,
+    refetch,
+  } = useQuery(SONGS, {
     variables: {
       filter: {
         search: deferred.trim() || null,
@@ -49,8 +56,14 @@ export default function Songs() {
       offset: (page - 1) * pageSize,
     },
   });
+  // Keep the current cards on screen while the next page or search loads.
+  const held = loading && previousData?.songs.items.length ? previousData : undefined;
+  const data = fresh ?? held;
   const items = data?.songs.items ?? [];
   const total = data?.songs.totalCount ?? 0;
+  // A search or delete can leave us past the last page: step back.
+  const lastPage = Math.max(1, Math.ceil(total / pageSize));
+  if (fresh && page > lastPage) setPage(lastPage);
   const filtered = !!(deferred.trim() || genres.length || favoritesOnly);
   const clearFilters = () => {
     setSearch("");

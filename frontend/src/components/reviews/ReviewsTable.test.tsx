@@ -76,4 +76,56 @@ describe("ReviewsTable", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Select all takes on this page" }));
     expect(screen.getByRole("button", { name: "Delete selected (2)" })).toBeInTheDocument();
   });
+
+  it("keeps the current rows while the next page loads, then swaps them", async () => {
+    const pageMock = (offset: number, title: string, delay: number): MockedResponse => ({
+      ...mock,
+      request: { ...mock.request, variables: { ...mock.request.variables, offset } },
+      delay,
+      result: {
+        data: {
+          reviews: {
+            __typename: "ReviewPage",
+            totalCount: 11,
+            items: [review(`p${offset}`, title, 80, false)],
+          },
+        },
+      },
+    });
+    renderWithProviders(<ReviewsTable filter={{ machineType: "DAM" }} caption="DAM takes" />, [
+      pageMock(0, "群青", 0),
+      pageMock(10, "怪物", 50),
+    ]);
+    await screen.findByText("群青");
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByText("群青")).toBeInTheDocument();
+    expect(screen.getByRole("table").closest("[aria-busy]")).toHaveAttribute("aria-busy", "true");
+    expect(await screen.findByText("怪物")).toBeInTheDocument();
+    expect(screen.queryByText("群青")).not.toBeInTheDocument();
+  });
+
+  it("reports a failed page instead of leaving the previous rows in place", async () => {
+    renderWithProviders(<ReviewsTable filter={{ machineType: "DAM" }} caption="DAM takes" />, [
+      {
+        ...mock,
+        result: {
+          data: {
+            reviews: {
+              __typename: "ReviewPage",
+              totalCount: 11,
+              items: [review("r1", "群青", 80, false)],
+            },
+          },
+        },
+      },
+      {
+        request: { ...mock.request, variables: { ...mock.request.variables, offset: 10 } },
+        error: new Error("offline"),
+      },
+    ]);
+    await screen.findByText("群青");
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The data could not be loaded.");
+    expect(screen.queryByText("群青")).not.toBeInTheDocument();
+  });
 });

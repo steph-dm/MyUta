@@ -1,4 +1,4 @@
-import { useDeferredValue, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@apollo/client";
 import { useTranslation } from "react-i18next";
 import { Check, ChevronsUpDown, Plus } from "lucide-react";
@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { matches, normalizeKey } from "@/lib/text";
 import { cn } from "@/lib/utils";
 
@@ -48,7 +49,7 @@ export function ArtistCombobox({
   const { t } = useTranslation("reviews");
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const deferred = useDeferredValue(search);
+  const deferred = useDebouncedValue(search);
   const { data } = useQuery(ARTIST_OPTIONS, {
     variables: { search: deferred.trim() || null },
     skip: !open,
