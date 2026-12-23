@@ -414,7 +414,8 @@ describe("choosing artist and song", () => {
     });
     fireEvent.change(screen.getByLabelText("Score (0–100)"), { target: { value: "81.5" } });
     fireEvent.click(screen.getByRole("button", { name: "Save & sing again", hidden: true }));
-    await screen.findByText("Take saved");
+    // the focus moves one frame after the message, and would close a list opened before that
+    await waitFor(() => expect(screen.getByLabelText("Score (0–100)")).toHaveFocus());
 
     fireEvent.click(screen.getByRole("combobox", { name: "Song" }));
     fireEvent.change(await screen.findByPlaceholderText(/song/i), { target: { value: "Second" } });

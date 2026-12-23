@@ -4,6 +4,8 @@ import { useLocation } from "react-router-dom";
 import { DASHBOARD } from "@/graphql/reviews";
 import { renderWithProviders } from "@/test/utils";
 import Reviews from "./Reviews";
+// The page loads this dialog on demand; compiling it must not eat into the waiting time.
+import "@/components/reviews/LogReviewDialog";
 
 vi.mock("@/lib/shareTarget", async (orig) => ({
   ...(await orig<typeof import("@/lib/shareTarget")>()),
