@@ -300,11 +300,13 @@ export default function CommandPalette({ open, onOpenChange, onLogTake }: Comman
               </CommandGroup>
             )}
           </CommandList>
-          {!hasResults && (
+          {/* a failed search is said even when pages or commands match */}
+          {(!hasResults || (!searching && searchFailed)) && (
             <div
               role="status"
               className={cn(
-                "py-6 text-center text-sm",
+                "text-center text-sm",
+                hasResults ? "border-t border-border py-2.5" : "py-6",
                 !searching && searchFailed
                   ? "text-[var(--k-danger-light)]"
                   : "text-muted-foreground",

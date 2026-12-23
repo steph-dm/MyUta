@@ -104,6 +104,7 @@ export default function GoalEditor({
       <Popover
         open={open}
         onOpenChange={(nextOpen) => {
+          if (loading) return; // the answer, good or bad, belongs in here
           if (nextOpen) setValue(goal ? String(goal.targetScore) : "");
           setError(undefined);
           setOpen(nextOpen);

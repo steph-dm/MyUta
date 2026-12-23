@@ -63,6 +63,7 @@ function EditArtistForm({ artist, onClose, onMerged }: EditArtistProps & { artis
       return;
     }
     if (name.trim() === artist.name) return onClose();
+    setError(undefined);
     try {
       await update({ variables: { id: artist.id, name: name.trim() } });
       trackEvent({ name: "edit_artist" });

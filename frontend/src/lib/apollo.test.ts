@@ -112,4 +112,11 @@ describe("the account a request is made for", () => {
       .catch(() => undefined);
     expect(unavailable).not.toHaveBeenCalled();
   });
+
+  it.each([502, 503, 504])("reports a load that ends in HTTP %i", async (status) => {
+    const client = signedInClient();
+    fetchMock.mockImplementation(async () => new Response("<html>", { status }));
+    await client.query({ query: DASHBOARD }).catch(() => undefined);
+    expect(unavailable).toHaveBeenCalledTimes(1);
+  });
 });

@@ -346,4 +346,15 @@ describe("CommandPalette", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(screen.getByTestId("current-path")).toHaveTextContent("/songs/s1");
   });
+
+  it("says that the search failed even when pages and commands match", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<CommandPalette open onOpenChange={vi.fn()} onLogTake={vi.fn()} />, [
+      { ...songMock("so", ""), result: undefined, error: new Error("offline") },
+      artistEmptyMock("so"),
+    ]);
+    await user.type(screen.getByRole("combobox"), "so");
+    expect(await screen.findByText("The data could not be loaded.")).toBeInTheDocument();
+    expect(screen.getByText("Songs")).toBeInTheDocument(); // the page link still helps
+  });
 });

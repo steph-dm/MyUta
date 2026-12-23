@@ -55,4 +55,14 @@ describe("one message per failed load", () => {
     await pass(2_000);
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
   });
+
+  it("is dropped when the dialog stays open for long: by then it may be wrong", async () => {
+    renderWithProviders(<p>older data</p>);
+    document.body.setAttribute("data-scroll-locked", "1");
+    act(() => sessionEvents.emit("unavailable"));
+    await pass(15_000);
+    document.body.removeAttribute("data-scroll-locked");
+    await pass(5_000);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
 });

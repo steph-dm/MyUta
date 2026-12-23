@@ -101,10 +101,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let last = 0;
     let timer = 0;
+    let failedAt = 0;
     const report = () => {
       if (loadErrorShown()) return;
       if (document.body.hasAttribute("data-scroll-locked")) {
-        timer = window.setTimeout(report, 1000); // a dialog is open: say it afterwards
+        // A dialog is open: say it afterwards, unless that takes so long that it may be wrong.
+        if (Date.now() - failedAt < 10_000) timer = window.setTimeout(report, 1000);
         return;
       }
       if (Date.now() - last <= 10_000) return;
@@ -115,6 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     };
     const off = sessionEvents.on("unavailable", () => {
+      failedAt = Date.now();
       window.clearTimeout(timer);
       timer = window.setTimeout(report, 300); // the page renders its own answer first
     });

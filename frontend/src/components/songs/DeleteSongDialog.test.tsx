@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -42,5 +43,38 @@ describe("a delete that fails", () => {
     await waitFor(() =>
       expect(within(question).getByRole("button", { name: "Delete" })).toBeEnabled(),
     );
+  });
+});
+
+describe("a slow delete", () => {
+  it("keeps its question open until the answer is there, and starts clean for the next song", async () => {
+    function Page() {
+      const [song, setSong] = useState<string | null>("群青");
+      return (
+        <>
+          <button onClick={() => setSong("怪物")}>other song</button>
+          <DeleteSongDialog
+            song={song ? { id: song, title: song, reviewCount: 1 } : null}
+            onClose={() => setSong(null)}
+          />
+        </>
+      );
+    }
+    renderWithProviders(<Page />, [
+      {
+        request: { query: DELETE_SONG, variables: { id: "群青" } },
+        delay: 60,
+        error: new Error("offline"),
+      },
+    ]);
+    const question = await screen.findByRole("alertdialog", { name: /群青/ });
+    fireEvent.click(within(question).getByRole("button", { name: "Delete" }));
+    fireEvent.keyDown(question, { key: "Escape" });
+    expect(await within(question).findByRole("alert")).toHaveTextContent("No connection");
+    fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "other song" }));
+    const next = await screen.findByRole("alertdialog", { name: /怪物/ });
+    expect(within(next).queryByRole("alert")).not.toBeInTheDocument();
   });
 });

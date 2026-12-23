@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { pageLeft } from "@/lib/accountPage";
 import { isAccountChanged, requestHeaders, sessionEvents } from "@/lib/apollo";
 import { trackEvent } from "@/lib/analytics";
 import { downloadBlob, filenameFromDisposition } from "@/lib/download";
@@ -62,6 +63,7 @@ export default function DataCard() {
             : [{ message: "Service unavailable", extensions: { code: "SERVICE_UNAVAILABLE" } }],
         );
       }
+      if (pageLeft()) return; // this account has just been signed out
       downloadBlob(
         await res.blob(),
         filenameFromDisposition(
@@ -89,7 +91,10 @@ export default function DataCard() {
         name: "import_data",
         data: { reviewsImported: data.importData.reviewsImported },
       });
-      await client.refetchQueries({ include: REVIEW_LISTS });
+      // the import itself worked; a page that cannot refresh says so on its own
+      await Promise.resolve(client.refetchQueries({ include: REVIEW_LISTS })).catch(
+        (err: unknown) => console.warn("refresh_after_import_failed", { error: String(err) }),
+      );
     } catch (err) {
       toast.error(errorMessage(err, t));
     } finally {

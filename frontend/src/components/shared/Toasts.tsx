@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { toast, Toaster } from "sonner";
 import { useTheme } from "@/contexts/ThemeContext";
 
@@ -10,20 +10,30 @@ const above = (space: string) => ({
   bottom: `calc(var(--player-height, 0px) + ${space} + env(safe-area-inset-bottom))`,
 });
 
+const dialogOpen = () => document.body.hasAttribute("data-scroll-locked"); // set by Radix
+
 export default function Toasts() {
   const { theme } = useTheme();
 
-  // Dialogs have their buttons at the bottom as well: a message still on screen makes way.
+  // Dialogs have their buttons at the bottom as well: a message on screen makes way for them,
+  // and one that arrives meanwhile (a favourite that failed) waits until they are closed.
+  const [waiting, setWaiting] = useState(dialogOpen);
   useEffect(() => {
-    let open = document.body.hasAttribute("data-scroll-locked"); // set by Radix
+    let open = dialogOpen();
     const observer = new MutationObserver(() => {
-      const now = document.body.hasAttribute("data-scroll-locked");
-      if (now && !open) toast.dismiss();
-      open = now;
+      if (dialogOpen() === open) return;
+      open = !open;
+      if (open) toast.dismiss();
+      setWaiting(open);
     });
     observer.observe(document.body, { attributeFilter: ["data-scroll-locked"] });
     return () => observer.disconnect();
   }, []);
+  useEffect(() => {
+    if (waiting) return;
+    // Sonner starts the clock of a message again only when the message changes.
+    for (const t of toast.getToasts()) if ("title" in t) toast(t.title, { id: t.id });
+  }, [waiting]);
 
   return (
     <Toaster
@@ -32,7 +42,8 @@ export default function Toasts() {
       // from 640px up the player floats 16px above the edge
       offset={above("2rem")}
       mobileOffset={above("0.5rem")}
-      duration={5000}
+      duration={waiting ? Infinity : 5000}
+      style={waiting ? { visibility: "hidden" } : undefined}
       visibleToasts={1}
       theme={theme}
       toastOptions={{

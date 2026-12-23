@@ -46,4 +46,19 @@ describe("short messages", () => {
     document.body.setAttribute("data-scroll-locked", "1"); // set by Radix
     await waitFor(() => expect(screen.queryByText("Take saved")).not.toBeInTheDocument());
   });
+
+  it("wait for an open dialog to close, and then get their five seconds", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    document.body.setAttribute("data-scroll-locked", "1");
+    const text = await show("Favourite not saved");
+    const box = () => text.closest<HTMLElement>("[data-sonner-toaster]")!;
+    expect(box().style.visibility).toBe("hidden");
+    await act(() => vi.advanceTimersByTimeAsync(20_000)); // a long form
+    document.body.removeAttribute("data-scroll-locked");
+    await waitFor(() => expect(box().style.visibility).toBe(""));
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
+    expect(screen.getByText("Favourite not saved")).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(screen.queryByText("Favourite not saved")).not.toBeInTheDocument();
+  });
 });

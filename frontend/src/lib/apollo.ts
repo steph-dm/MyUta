@@ -90,7 +90,9 @@ const errorLink = onError(({ graphQLErrors, networkError, operation }) => {
   const status = (networkError as { statusCode?: number } | null)?.statusCode;
   const isMe = operation.operationName === "Me";
   if (
+    status === 502 ||
     status === 503 ||
+    status === 504 ||
     (status === 500 && isMe) ||
     (networkError && !status) ||
     graphQLErrors?.some(

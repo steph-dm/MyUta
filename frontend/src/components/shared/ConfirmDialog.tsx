@@ -32,7 +32,12 @@ interface ConfirmDialogProps {
 export default function ConfirmDialog(p: ConfirmDialogProps) {
   const { t } = useTranslation();
   return (
-    <AlertDialog open={p.open} onOpenChange={p.onOpenChange}>
+    <AlertDialog
+      open={p.open}
+      onOpenChange={(open) => {
+        if (!p.busy) p.onOpenChange(open); // the answer, good or bad, belongs in here
+      }}
+    >
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{p.title}</AlertDialogTitle>
