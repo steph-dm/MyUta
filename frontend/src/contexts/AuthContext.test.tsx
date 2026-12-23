@@ -387,6 +387,15 @@ describe("One page load, one account", () => {
     },
   );
 
+  it("goes to a private page, never a sign-in form, when it cannot check who is signed in", async () => {
+    sessionStorage.setItem("myuta-signing-out", "u1");
+    setup({ down: true }, "/login");
+    await screen.findByRole("alert");
+    click("Go back to my account");
+    await waitFor(() => expect(leave).toHaveBeenCalledWith("/dashboard"));
+    expect(screen.queryByText("login-page")).not.toBeInTheDocument();
+  });
+
   it("tells the other tabs when only the answer to the sign-out was lost", async () => {
     sessionStorage.setItem("myuta-signing-out", "u1");
     localStorage.setItem("myuta-account", "u1");

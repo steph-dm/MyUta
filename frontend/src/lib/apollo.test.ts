@@ -61,6 +61,13 @@ describe("the account a request is made for", () => {
     expect(new Headers(fetchMock.mock.lastCall![1]!.headers).get("X-MyUta-Client")).toBe("web");
   });
 
+  it("can be named by the caller: a repeated sign-out must not hit whoever is signed in now", async () => {
+    const client = signedInClient();
+    fetchMock.mockImplementation(async () => json({ data: { logout: true } }));
+    await client.mutate({ mutation: LOGOUT, context: { headers: { "X-MyUta-User": "u0" } } });
+    expect(sent()).toBe("u0");
+  });
+
   it("is unknown before anybody signed in", () => {
     createApolloClient();
     expect(requestHeaders()).toEqual({ "X-MyUta-Client": "web" });

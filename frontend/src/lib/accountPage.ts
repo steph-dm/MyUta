@@ -71,7 +71,7 @@ export function leavePage(path: string) {
   leaving = true;
   hidePage();
   window.location.replace(path);
-  window.setInterval(() => window.location.replace(path), 15_000);
+  window.setInterval(() => window.location.replace(path), 60_000);
 }
 
 export const currentPath = () => window.location.pathname + window.location.search;

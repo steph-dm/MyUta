@@ -64,7 +64,8 @@ const AUTH_OPERATIONS = new Set([...SIGN_IN_OPERATIONS, "Me"]);
 const accountLink = new ApolloLink((operation, forward) => {
   if (!SIGN_IN_OPERATIONS.has(operation.operationName))
     operation.setContext((context: { headers?: Record<string, string> }) => ({
-      headers: { ...context.headers, ...requestHeaders() },
+      // an account the caller names wins: see the repeated sign-out in AuthContext
+      headers: { ...requestHeaders(), ...context.headers },
     }));
   return forward(operation);
 });

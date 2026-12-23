@@ -154,7 +154,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSessionExpired(false);
       client.cache.writeQuery({ query: ME, data: { me: u } });
       if (previous) {
-        await client.reFetchObservableQueries(); // same account after expiry: refresh the page data
+        // same account after expiry: refresh the page data (each query shows its own error)
+        await client.reFetchObservableQueries().catch((err: unknown) => {
+          console.warn("refresh_after_login_failed", { error: String(err) });
+        });
       }
     },
     [client, confirmAccount],
@@ -169,6 +172,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return id ? { id, phase: "pending" } : null;
     },
   );
+
+  const signOutId = signOutState?.id;
 
   const signedOut = useCallback(() => {
     setUnconfirmedSignOut(null);
@@ -204,21 +209,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
-    const id = signOutState?.id ?? client.cache.readQuery({ query: ME })?.me?.id;
+    const id = signOutId ?? client.cache.readQuery({ query: ME })?.me?.id;
     if (!id) return;
     trackEvent({ name: "logout" });
     setUnconfirmedSignOut(id);
     setSignOutState({ id, phase: "pending" });
     if (!(await endSession(id))) setSignOutState({ id, phase: "failed" });
-  }, [client, endSession, signOutState?.id]);
+  }, [client, endSession, signOutId]);
 
   const staySignedIn = useCallback(async () => {
+    if (!signOutId) return;
     try {
       // After a timeout the server may have signed us out after all.
       const { data: d } = await client.query({
         query: ME,
         fetchPolicy: "no-cache",
-        context: { queryDeduplication: false, fetchOptions: { signal: timeoutSignal() } },
+        context: {
+          headers: { [USER_HEADER]: signOutId },
+          queryDeduplication: false,
+          fetchOptions: { signal: timeoutSignal() },
+        },
       });
       if (!d.me) {
         signedOut();
@@ -232,8 +242,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.warn("session_check_failed", { error: String(err) });
     }
     setUnconfirmedSignOut(null);
-    setSignOutState(null);
-  }, [client, signedOut, leaveForNewAccount]);
+    // After a reload during an outage nobody is known here, and a public page would look signed
+    // out. A private page says that the server cannot be reached.
+    if (client.cache.readQuery({ query: ME })?.me?.id === signOutId) setSignOutState(null);
+    else leavePage("/dashboard");
+  }, [client, signedOut, leaveForNewAccount, signOutId]);
 
   const resumed = useRef(false);
   useEffect(() => {

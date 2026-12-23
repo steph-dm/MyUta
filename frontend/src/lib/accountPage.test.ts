@@ -30,7 +30,7 @@ describe("leaving a page of the previous account", () => {
     const { leavePage } = await import("./accountPage");
     leavePage("/login");
     leavePage("/dashboard"); // the first reason wins; the new page load sorts out the rest
-    vi.advanceTimersByTime(15_000);
+    vi.advanceTimersByTime(60_000);
     expect(replace.mock.calls).toEqual([["/login"], ["/login"]]);
     expect(hidden()).toBe(true);
   });
