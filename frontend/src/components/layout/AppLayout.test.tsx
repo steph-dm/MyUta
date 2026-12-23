@@ -80,6 +80,7 @@ describe("AppLayout IME guards and mobile FloatingPlayer spacing", () => {
       }) as never,
     };
 
+    const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(293);
     try {
       renderWithProviders(
         <Routes>
@@ -93,7 +94,10 @@ describe("AppLayout IME guards and mobile FloatingPlayer spacing", () => {
 
       await screen.findByText("page-content");
       const main = document.getElementById("main")!;
-      await waitFor(() => expect(main.className).toMatch(/pb-\[calc\(19rem/));
+      // the space reserved below the content is the measured height of the player
+      expect(main.className.match(/pb-\[calc\(var\(--player-height,0px\)/g)).toHaveLength(2);
+      const reserved = () => document.documentElement.style.getPropertyValue("--player-height");
+      await waitFor(() => expect(reserved()).toBe("293px"));
 
       const menuBtn = screen.getByRole("button", { name: "Open menu" });
       fireEvent.click(menuBtn);
@@ -111,7 +115,11 @@ describe("AppLayout IME guards and mobile FloatingPlayer spacing", () => {
       await waitFor(() =>
         expect(document.getElementById("app-sidebar")?.hasAttribute("inert")).toBe(true),
       );
+
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(reserved()).toBe(""));
     } finally {
+      height.mockRestore();
       window.matchMedia = origMatch;
     }
   });

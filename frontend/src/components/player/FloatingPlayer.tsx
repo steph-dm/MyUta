@@ -47,6 +47,7 @@ export default function FloatingPlayer() {
   const { current, queue, index, next, previous, stop } = usePlayer();
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
+  const box = useRef<HTMLElement>(null);
   const id = videoId(current?.url);
   const hasQueue = queue.length > 1;
   // keep the latest "next" without re-creating the player when it changes
@@ -88,10 +89,26 @@ export default function FloatingPlayer() {
     };
   }, [id]);
 
+  // The page reserves this height at its end, so the player never covers the last row.
+  useEffect(() => {
+    const el = box.current;
+    if (!id || !el) return;
+    const { style } = document.documentElement;
+    const measure = () => style.setProperty("--player-height", `${el.offsetHeight}px`);
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    measure();
+    return () => {
+      observer.disconnect();
+      style.removeProperty("--player-height");
+    };
+  }, [id]);
+
   if (!current || !id) return null;
 
   return (
     <aside
+      ref={box}
       id="floating-player"
       aria-label={t("player.title")}
       className="fixed bottom-0 inset-x-0 sm:inset-x-auto sm:bottom-4 sm:right-4 z-50 sm:w-[380px] bg-card border-t sm:border border-[var(--k-border-strong)] sm:rounded-xl obsidian-specular overflow-hidden"

@@ -217,6 +217,10 @@
   * {
     @apply border-border;
   }
+  html {
+    /* keyboard focus never ends up under the player */
+    scroll-padding-bottom: var(--player-height, 0px);
+  }
   body {
     margin: 0;
     background-color: var(--k-canvas);

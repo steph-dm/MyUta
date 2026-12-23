@@ -54,7 +54,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
 export default function AppLayout() {
   const { t } = useTranslation(["common", "reviews", "artists"]);
   const { user, logout } = useAuth();
-  const { current: playerCurrent, stop: stopPlayer } = usePlayer();
+  const { stop: stopPlayer } = usePlayer();
   // The queue outlives this layout: end it on sign-out, or the next account would inherit it.
   useEffect(() => stopPlayer, [stopPlayer]);
   const location = useLocation();
@@ -472,9 +472,7 @@ export default function AppLayout() {
         id="main"
         className={cn(
           "min-h-screen pt-14 lg:pt-0",
-          playerCurrent
-            ? "pb-[calc(19rem+env(safe-area-inset-bottom))] sm:pb-28"
-            : "pb-24 sm:pb-28",
+          "pb-[calc(var(--player-height,0px)+6rem+env(safe-area-inset-bottom))] sm:pb-[calc(var(--player-height,0px)+7rem)]",
           isCollapsed ? "lg:ml-16" : "lg:ml-[228px]",
         )}
       >
