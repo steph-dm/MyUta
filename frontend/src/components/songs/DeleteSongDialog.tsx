@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useMutation } from "@apollo/client";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -18,25 +19,32 @@ export default function DeleteSongDialog({
 }) {
   const { t } = useTranslation("songs");
   const [remove, { loading }] = useMutation(DELETE_SONG, { refetchQueries: REVIEW_LISTS });
+  const [error, setError] = useState<string>();
+  const close = () => {
+    setError(undefined);
+    onClose();
+  };
   return (
     <ConfirmDialog
       open={!!song}
-      onOpenChange={(o) => !o && onClose()}
+      onOpenChange={(o) => !o && close()}
       title={t("delete.title", { title: song?.title })}
       description={t("delete.description", { count: song?.reviewCount ?? 0 })}
       confirmLabel={loading ? t("common:actions.deleting") : t("common:actions.delete")}
       destructive
       busy={loading}
+      error={error}
       onConfirm={async () => {
         if (!song) return;
+        setError(undefined);
         try {
           await remove({ variables: { id: song.id } });
           trackEvent({ name: "delete_song" });
           toast.success(t("delete.done"));
-          onClose();
+          close();
           onDeleted?.();
         } catch (err) {
-          toast.error(errorMessage(err, t));
+          setError(errorMessage(err, t));
         }
       }}
     />

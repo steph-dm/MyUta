@@ -44,6 +44,7 @@ function EditArtistForm({ artist, onClose, onMerged }: EditArtistProps & { artis
   const [name, setName] = useState(artist.name);
   const [error, setError] = useState<string>();
   const [mergeTarget, setMergeTarget] = useState<ArtistRef | null>(null);
+  const [mergeError, setMergeError] = useState<string>();
   const [update, { loading }] = useMutation(UPDATE_ARTIST, { refetchQueries: REVIEW_LISTS });
   const [merge, { loading: merging }] = useMutation(MERGE_ARTISTS, {
     refetchQueries: REVIEW_LISTS,
@@ -82,6 +83,7 @@ function EditArtistForm({ artist, onClose, onMerged }: EditArtistProps & { artis
 
   const doMerge = async () => {
     if (!mergeTarget) return;
+    setMergeError(undefined);
     try {
       await merge({ variables: { sourceId: artist.id, targetId: mergeTarget.id } });
       trackEvent({ name: "merge_artists" });
@@ -90,7 +92,7 @@ function EditArtistForm({ artist, onClose, onMerged }: EditArtistProps & { artis
       onClose();
       onMerged?.(mergeTarget.id);
     } catch (err) {
-      toast.error(errorMessage(err, t));
+      setMergeError(errorMessage(err, t));
     }
   };
 
@@ -132,11 +134,16 @@ function EditArtistForm({ artist, onClose, onMerged }: EditArtistProps & { artis
       {confirmation}
       <ConfirmDialog
         open={!!mergeTarget}
-        onOpenChange={(o) => !o && setMergeTarget(null)}
+        onOpenChange={(o) => {
+          if (o) return;
+          setMergeTarget(null);
+          setMergeError(undefined);
+        }}
         title={t("merge.title", { name: mergeTarget?.name })}
         description={t("merge.description", { name: mergeTarget?.name })}
         confirmLabel={t("merge.confirm")}
         busy={merging}
+        error={mergeError}
         onConfirm={() => void doMerge()}
       />
     </>
@@ -155,10 +162,15 @@ export function DeleteArtistDialog({
 }) {
   const { t } = useTranslation("artists");
   const [remove, { loading }] = useMutation(DELETE_ARTIST, { refetchQueries: REVIEW_LISTS });
+  const [error, setError] = useState<string>();
+  const close = () => {
+    setError(undefined);
+    onClose();
+  };
   return (
     <ConfirmDialog
       open={!!artist}
-      onOpenChange={(o) => !o && onClose()}
+      onOpenChange={(o) => !o && close()}
       title={t("delete.title", { name: artist?.name })}
       description={t("delete.description", {
         songs: artist?.songCount ?? 0,
@@ -167,16 +179,18 @@ export function DeleteArtistDialog({
       confirmLabel={loading ? t("common:actions.deleting") : t("common:actions.delete")}
       destructive
       busy={loading}
+      error={error}
       onConfirm={async () => {
         if (!artist) return;
+        setError(undefined);
         try {
           await remove({ variables: { id: artist.id } });
           trackEvent({ name: "delete_artist" });
           toast.success(t("delete.done"));
-          onClose();
+          close();
           onDeleted?.();
         } catch (err) {
-          toast.error(errorMessage(err, t));
+          setError(errorMessage(err, t));
         }
       }}
     />

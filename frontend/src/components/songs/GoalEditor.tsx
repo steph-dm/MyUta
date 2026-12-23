@@ -1,7 +1,6 @@
 import { useId, useState } from "react";
 import { useMutation } from "@apollo/client";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import { Clock, Target, Trophy, X } from "lucide-react";
 import { SET_SONG_GOAL } from "@/graphql/library";
 import type { MachineType } from "@/gql/graphql";
@@ -9,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FieldError } from "@/components/shared/chrome";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { trackEvent } from "@/lib/analytics";
 import { errorMessage } from "@/lib/errors";
@@ -38,16 +38,18 @@ export default function GoalEditor({
   const { t } = useTranslation("songs");
   const id = useId();
   const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string>();
   const [value, setValue] = useState(goal ? String(goal.targetScore) : "");
   const [save, { loading }] = useMutation(SET_SONG_GOAL);
 
   const submit = async (target: number | null) => {
+    setError(undefined);
     try {
       await save({ variables: { songId, machineType: machine, targetScore: target } });
       trackEvent({ name: "set_goal" });
       setOpen(false);
     } catch (e) {
-      toast.error(errorMessage(e, t));
+      setError(errorMessage(e, t));
     }
   };
 
@@ -103,6 +105,7 @@ export default function GoalEditor({
         open={open}
         onOpenChange={(nextOpen) => {
           if (nextOpen) setValue(goal ? String(goal.targetScore) : "");
+          setError(undefined);
           setOpen(nextOpen);
         }}
       >
@@ -132,6 +135,7 @@ export default function GoalEditor({
               value={value}
               onChange={(e) => setValue(e.target.value)}
             />
+            <FieldError id={`${id}-error`} message={error} />
             <div className="flex justify-between gap-2">
               {goal && (
                 <Button

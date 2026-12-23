@@ -10,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import DialogMessage from "@/components/shared/DialogMessage";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +23,8 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   destructive?: boolean;
   busy?: boolean;
+  /** Why it did not work; the question stays open for another try. */
+  error?: string;
   onConfirm: () => void;
   children?: ReactNode;
 }
@@ -36,6 +39,7 @@ export default function ConfirmDialog(p: ConfirmDialogProps) {
           <AlertDialogDescription>{p.description}</AlertDialogDescription>
         </AlertDialogHeader>
         {p.children}
+        {p.error && <DialogMessage notice={{ tone: "error", text: p.error }} />}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={p.busy}>
             {p.cancelLabel ?? t("actions.cancel")}

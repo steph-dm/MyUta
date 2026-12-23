@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { useApolloClient, useMutation } from "@apollo/client";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -16,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/shared";
+import DialogMessage, { type DialogNotice } from "@/components/shared/DialogMessage";
 import { useDiscardGuard } from "@/components/shared/useDiscardGuard";
 import SongFormFields, { type SongExtras } from "@/components/songs/SongFormFields";
 import { useAuth } from "@/contexts/AuthContext";
@@ -45,8 +54,10 @@ interface Attachment {
   fromShare?: boolean;
   /** A HEIC photo that could not be converted. */
   convertFailed?: boolean;
-  /** Underlying HEIC conversion error message preserved for display. */
-  convertError?: string;
+  /** Why it could not be converted or read; stays until the next try. */
+  error?: string;
+  /** What to check after it was read. */
+  note?: string;
 }
 
 /** Converts HEIC/HEIF to JPEG and downscales large raster images; preserves error cause on failure. */
@@ -107,6 +118,8 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
   const [attachment, setAttachment] = useState<Attachment | null>(() =>
     initialImage ? { file: initialImage, status: "converting", fromShare: true } : null,
   );
+  const [notice, setNotice] = useState<DialogNotice | null>(null);
+  const clearNotice = useCallback(() => setNotice(null), []);
   const reading = attachment?.status === "reading" || attachment?.status === "converting";
   // Generation counter discards stale async HEIC/OCR results if the photo is replaced or removed.
   const photoGen = useRef(0);
@@ -126,7 +139,7 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
               status: "failed",
               fromShare: true,
               convertFailed: true,
-              convertError: error,
+              error,
             },
       );
     });
@@ -153,8 +166,9 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
     e.target.value = "";
     if (!picked) return;
     setDirty(true);
+    setNotice(null);
     if (!picked.type.startsWith("image/") && !(await isHeicFile(picked))) {
-      toast.error(t("photo.notImage"));
+      setNotice({ tone: "error", text: t("photo.notImage") });
       return;
     }
     const gen = ++photoGen.current;
@@ -166,7 +180,7 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
         file: picked,
         status: "failed",
         convertFailed: true,
-        convertError: error,
+        error,
       });
       return;
     }
@@ -185,7 +199,7 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
         status: "failed",
         fromShare,
         convertFailed: true,
-        convertError: error,
+        error,
       });
       return;
     }
@@ -194,15 +208,14 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
 
   const readImage = async (file: File) => {
     const gen = ++photoGen.current;
-    setAttachment((a) => ({ ...a, file, status: "reading" }));
+    setAttachment((a) => ({ ...a, file, status: "reading", error: undefined, note: undefined }));
     let r;
     try {
       const res = await uploadMutation(EXTRACT_REVIEW, {}, "image", file, maxUploadBytes);
       r = res.extractReviewFromImage;
     } catch (err) {
       if (photoGen.current !== gen) return;
-      setAttachment((a) => ({ ...a, file, status: "failed" }));
-      toast.error(errorMessage(err, t));
+      setAttachment((a) => ({ ...a, file, status: "failed", error: errorMessage(err, t) }));
       return;
     }
     if (photoGen.current !== gen) return;
@@ -266,8 +279,12 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
         : v.details,
     }));
     setDirty(true);
-    setAttachment((a) => ({ ...a, file, status: "read" }));
-    toast.success(r.machineType ? t("log.ocrDone") : t("log.ocrMachineUnknown"));
+    setAttachment((a) => ({
+      ...a,
+      file,
+      status: "read",
+      note: r.machineType ? t("log.ocrDone") : t("log.ocrMachineUnknown"),
+    }));
   };
 
   const saving = useRef(false);
@@ -282,6 +299,7 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
     if (isNewSong && extras.youtubeUrl.trim() && !isValidYouTubeUrl(extras.youtubeUrl))
       next.youtubeUrl = t("common:errors.reasons.INVALID_YOUTUBE_URL");
     setErrors(next);
+    setNotice(null);
     if (Object.keys(next).length) return;
     try {
       saving.current = true;
@@ -315,9 +333,9 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
         name: "add_review",
         data: { machineType: review.machineType, fromScreenshot: attachment?.status === "read" },
       });
-      toast.success(t("toast.added"));
       setDirty(false);
       if (repeat && data) {
+        setNotice({ tone: "done", text: t("toast.added") });
         const saved = data.logReview.song;
         setArtist(saved.artist);
         setSong(saved);
@@ -329,12 +347,18 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
           variant: review.variant,
         });
         const form = e.target as HTMLFormElement;
-        requestAnimationFrame(() =>
-          form.querySelector<HTMLInputElement>('input[id$="-score"]')?.focus(),
-        );
-      } else onOpenChange(false);
+        requestAnimationFrame(() => {
+          const score = form.querySelector<HTMLInputElement>('input[id$="-score"]');
+          score?.focus({ preventScroll: true });
+          score?.scrollIntoView({ block: "center" }); // the message line made the form shorter
+        });
+      } else {
+        toast.success(t("toast.added"));
+        onOpenChange(false);
+      }
     } catch (err) {
-      setErrors({ ...fieldErrors(err, t), form: errorMessage(err, t) });
+      setErrors(fieldErrors(err, t));
+      setNotice({ tone: "error", text: errorMessage(err, t) });
     } finally {
       saving.current = false;
     }
@@ -419,7 +443,7 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
                   file={attachment.file}
                   status={attachment.status}
                   canRead={ocrEnabled && !tooLarge && !attachment.convertFailed}
-                  error={attachment.convertError}
+                  error={attachment.error}
                   message={
                     attachment.convertFailed
                       ? t("photo.convertFailed")
@@ -429,7 +453,7 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
                           ? t("photo.ocrDisabled")
                           : attachment.status === "attached" && attachment.fromShare
                             ? t("photo.shared")
-                            : undefined
+                            : attachment.note
                   }
                   onRead={() => void readImage(attachment.file)}
                   onRetryConvert={
@@ -442,14 +466,6 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
                     setAttachment(null);
                   }}
                 />
-              )}
-              {errors.form && (
-                <div
-                  role="alert"
-                  className="rounded-md border border-[var(--k-danger-ring)] bg-[var(--k-danger-bg)] p-3 text-sm text-[var(--k-danger-light)]"
-                >
-                  {errors.form}
-                </div>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-2">
@@ -502,16 +518,24 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
                 errors={errors}
               />
             </div>
-            <div className="shrink-0 flex flex-wrap justify-end gap-2 border-t border-border bg-rail/85 px-5 py-3">
-              <Button type="button" variant="outline" disabled={loading} onClick={requestClose}>
-                {t("common:actions.cancel")}
-              </Button>
-              <Button type="submit" disabled={loading || reading}>
-                {loading ? t("log.submitting") : t("log.submit")}
-              </Button>
-              <Button type="submit" value="repeat" variant="outline" disabled={loading || reading}>
-                {t("log.repeat")}
-              </Button>
+            <div className="shrink-0 space-y-2.5 border-t border-border bg-rail/85 px-5 py-3">
+              <DialogMessage notice={notice} onDone={clearNotice} />
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button type="button" variant="outline" disabled={loading} onClick={requestClose}>
+                  {t("common:actions.cancel")}
+                </Button>
+                <Button type="submit" disabled={loading || reading}>
+                  {loading ? t("log.submitting") : t("log.submit")}
+                </Button>
+                <Button
+                  type="submit"
+                  value="repeat"
+                  variant="outline"
+                  disabled={loading || reading}
+                >
+                  {t("log.repeat")}
+                </Button>
+              </div>
             </div>
           </form>
         </DialogContent>

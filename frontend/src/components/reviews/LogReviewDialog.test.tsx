@@ -1,8 +1,11 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { MockedResponse } from "@apollo/client/testing";
 import { ARTIST_OPTIONS, ARTIST_SONG_OPTIONS } from "@/graphql/library";
+import { LOG_REVIEW } from "@/graphql/reviews";
+import { UploadError } from "@/lib/errors";
 import { renderWithProviders } from "@/test/utils";
+import { toast } from "sonner";
 import LogReviewDialog from "./LogReviewDialog";
 
 const ocrResult = {
@@ -236,5 +239,97 @@ describe("HEIC photos", () => {
     const group = await screen.findByRole("group", { name: "Result photo" });
     await waitFor(() => expect(group).toHaveTextContent("IMG_9999.jpg"));
     expect(screen.getByRole("button", { name: "Send to Anthropic to read" })).toBeInTheDocument();
+  });
+});
+
+describe("messages while the dialog is open", () => {
+  const floating = () =>
+    [vi.spyOn(toast, "success"), vi.spyOn(toast, "error")].map((s) => s.mockReturnValue(""));
+  const preset = {
+    artist: { id: "a1", name: "YOASOBI" },
+    song: { id: "s1", title: "アイドル" },
+  };
+  const saved: MockedResponse = {
+    request: { query: LOG_REVIEW },
+    variableMatcher: () => true,
+    result: {
+      data: {
+        logReview: {
+          __typename: "Review",
+          id: "r1",
+          date: "2026-12-24",
+          score: 81.5,
+          machineType: "DAM",
+          keyChange: 0,
+          variant: null,
+          issues: [],
+          notes: null,
+          isPersonalBest: true,
+          createdAt: "2026-12-24T00:00:00Z",
+          details: null,
+          song: {
+            __typename: "Song",
+            id: "s1",
+            title: "アイドル",
+            genres: ["ANIME"],
+            youtubeUrl: null,
+            artist: { __typename: "Artist", id: "a1", name: "YOASOBI" },
+          },
+        },
+      },
+    },
+  };
+
+  it("confirms 'Save & sing again' inside the dialog, above its buttons", async () => {
+    const outside = floating();
+    renderWithProviders(<LogReviewDialog open onOpenChange={() => undefined} preset={preset} />, [
+      saved,
+    ]);
+    const score = await screen.findByLabelText("Score (0–100)");
+    fireEvent.change(score, { target: { value: "81.5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save & sing again" }));
+    const message = await within(screen.getByRole("dialog")).findByText("Take saved");
+    expect(message.closest("[role=status]")).toBeInTheDocument();
+    const save = screen.getByRole("button", { name: "Save take" });
+    expect(message.compareDocumentPosition(save)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await waitFor(() => expect(score).toHaveValue(null));
+    expect(message).toBeInTheDocument(); // typing the next score does not erase it
+    fireEvent.change(score, { target: { value: "8" } });
+    expect(message).toBeInTheDocument();
+    outside.forEach((s) => expect(s).not.toHaveBeenCalled());
+  });
+
+  it("keeps the reason under the photo when it could not be read, until the next try", async () => {
+    const outside = floating();
+    renderWithProviders(<LogReviewDialog open onOpenChange={() => undefined} />, [
+      artistsMock,
+      songsMock([{ id: "s1", title: "アイドル" }]),
+    ]);
+    await screen.findByText("Read from photo");
+    const { uploadMutation } = await import("@/lib/upload");
+    vi.mocked(uploadMutation).mockRejectedValueOnce(
+      new UploadError([{ message: "x", extensions: { reason: "OCR_UNREADABLE" } }]),
+    );
+    await readScreenshot();
+    const photo = await screen.findByRole("group", { name: "Result photo" });
+    expect(await within(photo).findByRole("alert")).toHaveTextContent(
+      /No karaoke result could be read/,
+    );
+    fireEvent.click(within(photo).getByRole("button", { name: "Resend to Anthropic" }));
+    await within(photo).findByText("Result read. Please check the values.");
+    expect(within(photo).queryByRole("alert")).not.toBeInTheDocument();
+    outside.forEach((s) => expect(s).not.toHaveBeenCalled());
+  });
+
+  it("refuses a file that is not a picture inside the dialog", async () => {
+    const outside = floating();
+    renderWithProviders(<LogReviewDialog open onOpenChange={() => undefined} />);
+    await screen.findByText("Read from photo");
+    fireEvent.change(document.querySelector('input[type="file"]:not([capture])')!, {
+      target: { files: [new File(["text"], "notes.txt", { type: "text/plain" })] },
+    });
+    const dialog = screen.getByRole("dialog");
+    expect(await within(dialog).findByRole("alert")).toBeInTheDocument();
+    outside.forEach((s) => expect(s).not.toHaveBeenCalled());
   });
 });

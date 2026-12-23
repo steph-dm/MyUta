@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import DialogMessage from "@/components/shared/DialogMessage";
 import { useDiscardGuard } from "@/components/shared/useDiscardGuard";
 import { trackEvent } from "@/lib/analytics";
 import { errorMessage, fieldErrors } from "@/lib/errors";
@@ -83,23 +84,18 @@ function EditReviewForm({ review, song, onClose }: Props & { review: ReviewCoreF
           </DialogHeader>
           <form onSubmit={submit} className="flex flex-col flex-1 min-h-0" noValidate>
             <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
-              {errors.form && (
-                <div
-                  role="alert"
-                  className="rounded-md border border-[var(--k-danger-ring)] bg-[var(--k-danger-bg)] p-3 text-sm text-[var(--k-danger-light)]"
-                >
-                  {errors.form}
-                </div>
-              )}
               <ReviewFields value={values} onChange={setValues} errors={errors} />
             </div>
-            <div className="shrink-0 flex justify-end gap-2 border-t border-border bg-rail/85 px-5 py-3">
-              <Button type="button" variant="outline" disabled={loading} onClick={requestClose}>
-                {t("common:actions.cancel")}
-              </Button>
-              <Button type="submit" disabled={loading}>
-                {loading ? t("common:actions.saving") : t("edit.submit")}
-              </Button>
+            <div className="shrink-0 space-y-2.5 border-t border-border bg-rail/85 px-5 py-3">
+              {errors.form && <DialogMessage notice={{ tone: "error", text: errors.form }} />}
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" disabled={loading} onClick={requestClose}>
+                  {t("common:actions.cancel")}
+                </Button>
+                <Button type="submit" disabled={loading}>
+                  {loading ? t("common:actions.saving") : t("edit.submit")}
+                </Button>
+              </div>
             </div>
           </form>
         </DialogContent>

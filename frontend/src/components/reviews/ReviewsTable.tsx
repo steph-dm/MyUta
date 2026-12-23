@@ -53,7 +53,12 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
   const isDesktop = useMediaQuery(hideSong ? "(min-width: 768px)" : "(min-width: 1280px)");
   const state = useReviewTableState(baseFilter);
   const [editing, setEditing] = useState<ReviewWithSongFragment | null>(null);
-  const [deleting, setDeleting] = useState<string[] | null>(null);
+  const [deleting, setDeletingRaw] = useState<string[] | null>(null);
+  const [deleteError, setDeleteError] = useState<string>();
+  const setDeleting = (ids: string[] | null) => {
+    setDeletingRaw(ids);
+    setDeleteError(undefined);
+  };
   const {
     data: fresh,
     previousData,
@@ -99,15 +104,15 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
 
   const confirmDelete = async () => {
     if (!deleting) return;
+    setDeleteError(undefined);
     try {
       const { data: d } = await deleteReviews({ variables: { ids: deleting } });
       trackEvent({ name: "delete_reviews" });
       toast.success(t("toast.deleted", { count: d?.deleteReviews ?? deleting.length }));
       state.setSelected(new Set());
-    } catch (e) {
-      toast.error(errorMessage(e, t));
-    } finally {
       setDeleting(null);
+    } catch (e) {
+      setDeleteError(errorMessage(e, t));
     }
   };
 
@@ -417,6 +422,7 @@ export default function ReviewsTable({ filter: baseFilter, readOnly, hideSong, c
         confirmLabel={deletingBusy ? t("common:actions.deleting") : t("common:actions.delete")}
         destructive
         busy={deletingBusy}
+        error={deleteError}
         onConfirm={() => void confirmDelete()}
       />
     </div>

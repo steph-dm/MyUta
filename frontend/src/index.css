@@ -305,6 +305,13 @@
     border-color: var(--k-primary);
   }
 
+  /* Low windows (keyboard open) with the player leave room for one compact message. */
+  @media (max-height: 500px) {
+    [data-sonner-toast][data-styled="true"] {
+      padding: 10px 14px;
+    }
+  }
+
   .obsidian-select option {
     background-color: var(--k-surface);
     color: var(--k-ink);

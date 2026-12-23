@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/shared";
 import { REVIEW_LISTS } from "@/graphql/reviews";
+import DialogMessage from "@/components/shared/DialogMessage";
 import { useDiscardGuard } from "@/components/shared/useDiscardGuard";
 import { trackEvent } from "@/lib/analytics";
 import { errorMessage, fieldErrors } from "@/lib/errors";
@@ -97,14 +98,6 @@ function EditSongForm({ song, onClose }: { song: SongSummaryFragment; onClose: (
             <DialogDescription>{t("edit.description")}</DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="space-y-4" noValidate>
-            {errors.form && (
-              <div
-                role="alert"
-                className="rounded-md border border-[var(--k-danger-ring)] bg-[var(--k-danger-bg)] p-3 text-sm text-[var(--k-danger-light)]"
-              >
-                {errors.form}
-              </div>
-            )}
             <div className="space-y-2">
               <Label htmlFor={`${id}-title`}>{t("form.title")}</Label>
               <Input
@@ -136,6 +129,7 @@ function EditSongForm({ song, onClose }: { song: SongSummaryFragment; onClose: (
               title={title}
               errors={errors}
             />
+            {errors.form && <DialogMessage notice={{ tone: "error", text: errors.form }} />}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="outline" disabled={loading} onClick={requestClose}>
                 {t("common:actions.cancel")}
