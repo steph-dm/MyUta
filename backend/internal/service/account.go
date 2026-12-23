@@ -194,7 +194,8 @@ func (s *AccountService) LogoutEverywhere(ctx context.Context) error {
 	if err := s.d.Sessions.EndOthers(ctx, id.UserID, ""); err != nil {
 		return err
 	}
-	return s.d.Sessions.End(ctx, reqctx.ResponseWriter(ctx), id.SessionID)
+	s.d.Sessions.Clear(reqctx.ResponseWriter(ctx)) // this session is among those just deleted
+	return nil
 }
 
 // Me returns the caller, or nil when anonymous or deleted.
