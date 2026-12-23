@@ -1,9 +1,25 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath, URL } from "node:url";
 
+/**
+ * Sonner adds its CSS through a <style> tag when it loads. Our CSP blocks that and logs an
+ * error on every page; src/index.tsx imports the same CSS as a stylesheet instead.
+ */
+const dropSonnerStyleTag: Plugin = {
+  name: "drop-sonner-style-tag",
+  apply: "build",
+  transform(code, id) {
+    if (!/[\\/]sonner[\\/]dist[\\/]index\.mjs$/.test(id)) return;
+    const out = code.replace(/^__insertCSS\(.*\);$/m, "");
+    if (out === code)
+      this.warn("sonner changed how it injects styles; check the CSP console errors");
+    return { code: out, map: null };
+  },
+};
+
 export default defineConfig(({ mode }) => ({
-  plugins: [react()],
+  plugins: [react(), dropSonnerStyleTag],
   // Apollo Client strips its development checks and messages when this is false.
   define: { "globalThis.__DEV__": JSON.stringify(mode !== "production") },
   resolve: {

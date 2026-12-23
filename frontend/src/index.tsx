@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import { ApolloProvider } from "@apollo/client";
 import { RouterProvider } from "react-router-dom";
 import { Toaster } from "sonner";
+// Sonner injects its CSS as a <style> tag, which our CSP blocks; load it as a stylesheet.
+import "sonner/dist/styles.css";
 import "./index.css";
 import "./i18n";
 import { AuthProvider } from "./contexts/AuthContext";
