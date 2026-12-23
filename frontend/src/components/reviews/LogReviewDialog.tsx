@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/shared";
-import ConfirmDialog from "@/components/shared/ConfirmDialog";
+import { useDiscardGuard } from "@/components/shared/useDiscardGuard";
 import SongFormFields, { type SongExtras } from "@/components/songs/SongFormFields";
 import { useAuth } from "@/contexts/AuthContext";
 import { useServerInfo } from "@/hooks/useServerInfo";
@@ -104,7 +104,6 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
   const [review, setReview] = useState<ReviewFormValues>(() => emptyReview(defaultMachine));
   const [errors, setErrors] = useState<ReviewErrors>({});
   const [dirty, setDirty] = useState(!!initialImage);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [attachment, setAttachment] = useState<Attachment | null>(() =>
     initialImage ? { file: initialImage, status: "converting", fromShare: true } : null,
   );
@@ -341,15 +340,18 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
     }
   };
 
-  const requestClose = (o: boolean) => {
-    if (saving.current) return;
-    if (!o && dirty) setConfirmDiscard(true);
-    else onOpenChange(o);
-  };
+  const { requestClose, confirmation } = useDiscardGuard({
+    dirty,
+    busy: loading,
+    onClose: () => {
+      setDirty(false);
+      onOpenChange(false);
+    },
+  });
 
   return (
     <>
-      <Dialog open={open} onOpenChange={requestClose}>
+      <Dialog open={open} onOpenChange={(o) => !o && requestClose()}>
         <DialogContent className="sm:max-w-[640px] max-h-[90dvh] p-0 gap-0 flex flex-col overflow-hidden">
           <DialogHeader className="shrink-0 px-5 pt-5 pb-3.5 border-b border-border text-left">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 pr-7">
@@ -501,7 +503,7 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
               />
             </div>
             <div className="shrink-0 flex flex-wrap justify-end gap-2 border-t border-border bg-rail/85 px-5 py-3">
-              <Button type="button" variant="outline" onClick={() => requestClose(false)}>
+              <Button type="button" variant="outline" onClick={requestClose}>
                 {t("common:actions.cancel")}
               </Button>
               <Button type="submit" disabled={loading || reading}>
@@ -514,20 +516,7 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
           </form>
         </DialogContent>
       </Dialog>
-      <ConfirmDialog
-        open={confirmDiscard}
-        onOpenChange={setConfirmDiscard}
-        title={t("common:confirm.discardTitle")}
-        description={t("common:confirm.discardDesc")}
-        confirmLabel={t("common:confirm.discard")}
-        cancelLabel={t("common:confirm.keepEditing")}
-        destructive
-        onConfirm={() => {
-          setConfirmDiscard(false);
-          setDirty(false);
-          onOpenChange(false);
-        }}
-      />
+      {confirmation}
     </>
   );
 }

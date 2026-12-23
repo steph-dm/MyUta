@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/shared";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
+import { useDiscardGuard } from "@/components/shared/useDiscardGuard";
 import { REVIEW_LISTS } from "@/graphql/reviews";
 import { trackEvent } from "@/lib/analytics";
 import { apiErrors, errorMessage } from "@/lib/errors";
@@ -46,6 +47,12 @@ function EditArtistForm({ artist, onClose, onMerged }: EditArtistProps & { artis
   const [update, { loading }] = useMutation(UPDATE_ARTIST, { refetchQueries: REVIEW_LISTS });
   const [merge, { loading: merging }] = useMutation(MERGE_ARTISTS, {
     refetchQueries: REVIEW_LISTS,
+  });
+
+  const { requestClose, confirmation } = useDiscardGuard({
+    dirty: name !== artist.name,
+    busy: loading,
+    onClose,
   });
 
   const submit = async (e: FormEvent) => {
@@ -89,7 +96,7 @@ function EditArtistForm({ artist, onClose, onMerged }: EditArtistProps & { artis
 
   return (
     <>
-      <Dialog open={!mergeTarget} onOpenChange={(o) => !o && onClose()}>
+      <Dialog open={!mergeTarget} onOpenChange={(o) => !o && requestClose()}>
         <DialogContent className="sm:max-w-[420px]">
           <DialogHeader>
             <DialogTitle>{t("edit.title")}</DialogTitle>
@@ -113,7 +120,7 @@ function EditArtistForm({ artist, onClose, onMerged }: EditArtistProps & { artis
               <FieldError id={`${id}-error`} message={error} />
             </div>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={onClose}>
+              <Button type="button" variant="outline" onClick={requestClose}>
                 {t("common:actions.cancel")}
               </Button>
               <Button type="submit" disabled={loading}>
@@ -123,6 +130,7 @@ function EditArtistForm({ artist, onClose, onMerged }: EditArtistProps & { artis
           </form>
         </DialogContent>
       </Dialog>
+      {confirmation}
       <ConfirmDialog
         open={!!mergeTarget}
         onOpenChange={(o) => !o && setMergeTarget(null)}

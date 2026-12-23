@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useDiscardGuard } from "@/components/shared/useDiscardGuard";
 import { trackEvent } from "@/lib/analytics";
 import { errorMessage, fieldErrors } from "@/lib/errors";
 import ReviewFields from "./ReviewFields";
@@ -29,6 +30,10 @@ interface Props {
   onClose: () => void;
 }
 
+/** What would be saved, for comparing: spaces, emptied fields and the order of issues do not count. */
+const savedForm = (v: ReviewFormValues) =>
+  JSON.stringify(toReviewInput({ ...v, issues: [...v.issues].sort() }));
+
 /** Remounted per review, so the form always starts from that review. */
 export default function EditReviewDialog(props: Props) {
   return props.review ? (
@@ -38,9 +43,16 @@ export default function EditReviewDialog(props: Props) {
 
 function EditReviewForm({ review, song, onClose }: Props & { review: ReviewCoreFragment }) {
   const { t } = useTranslation("reviews");
-  const [values, setValues] = useState<ReviewFormValues>(() => fromReview(review));
+  const [initial] = useState<ReviewFormValues>(() => fromReview(review));
+  const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<ReviewErrors>({});
   const [update, { loading }] = useMutation(UPDATE_REVIEW, { refetchQueries: REVIEW_LISTS });
+
+  const { requestClose, confirmation } = useDiscardGuard({
+    dirty: savedForm(values) !== savedForm(initial),
+    busy: loading,
+    onClose,
+  });
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -58,38 +70,41 @@ function EditReviewForm({ review, song, onClose }: Props & { review: ReviewCoreF
   };
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-[560px] max-h-[90vh] p-0 gap-0 flex flex-col overflow-hidden">
-        <DialogHeader className="shrink-0 px-5 pt-5 pb-3.5 border-b border-border text-left pr-10">
-          <DialogTitle>{t("edit.title")}</DialogTitle>
-          {song && (
-            <DialogDescription>
-              {t("edit.description", { song: song.title, artist: song.artistName })}
-            </DialogDescription>
-          )}
-        </DialogHeader>
-        <form onSubmit={submit} className="flex flex-col flex-1 min-h-0" noValidate>
-          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
-            {errors.form && (
-              <div
-                role="alert"
-                className="rounded-md border border-[var(--k-danger-ring)] bg-[var(--k-danger-bg)] p-3 text-sm text-[var(--k-danger-light)]"
-              >
-                {errors.form}
-              </div>
+    <>
+      <Dialog open onOpenChange={(o) => !o && requestClose()}>
+        <DialogContent className="sm:max-w-[560px] max-h-[90vh] p-0 gap-0 flex flex-col overflow-hidden">
+          <DialogHeader className="shrink-0 px-5 pt-5 pb-3.5 border-b border-border text-left pr-10">
+            <DialogTitle>{t("edit.title")}</DialogTitle>
+            {song && (
+              <DialogDescription>
+                {t("edit.description", { song: song.title, artist: song.artistName })}
+              </DialogDescription>
             )}
-            <ReviewFields value={values} onChange={setValues} errors={errors} />
-          </div>
-          <div className="shrink-0 flex justify-end gap-2 border-t border-border bg-rail/85 px-5 py-3">
-            <Button type="button" variant="outline" onClick={onClose}>
-              {t("common:actions.cancel")}
-            </Button>
-            <Button type="submit" disabled={loading}>
-              {loading ? t("common:actions.saving") : t("edit.submit")}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+          </DialogHeader>
+          <form onSubmit={submit} className="flex flex-col flex-1 min-h-0" noValidate>
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+              {errors.form && (
+                <div
+                  role="alert"
+                  className="rounded-md border border-[var(--k-danger-ring)] bg-[var(--k-danger-bg)] p-3 text-sm text-[var(--k-danger-light)]"
+                >
+                  {errors.form}
+                </div>
+              )}
+              <ReviewFields value={values} onChange={setValues} errors={errors} />
+            </div>
+            <div className="shrink-0 flex justify-end gap-2 border-t border-border bg-rail/85 px-5 py-3">
+              <Button type="button" variant="outline" onClick={requestClose}>
+                {t("common:actions.cancel")}
+              </Button>
+              <Button type="submit" disabled={loading}>
+                {loading ? t("common:actions.saving") : t("edit.submit")}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+      {confirmation}
+    </>
   );
 }
