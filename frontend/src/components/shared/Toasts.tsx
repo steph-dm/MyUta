@@ -32,7 +32,9 @@ export default function Toasts() {
   useEffect(() => {
     if (waiting) return;
     // Sonner starts the clock of a message again only when the message changes.
-    for (const t of toast.getToasts()) if ("title" in t) toast(t.title, { id: t.id });
+    const kinds = { success: toast.success, error: toast.error, info: toast.info };
+    for (const t of toast.getToasts())
+      if ("title" in t) (kinds[t.type as keyof typeof kinds] ?? toast)(t.title, { id: t.id });
   }, [waiting]);
 
   return (

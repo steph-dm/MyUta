@@ -12,14 +12,14 @@ describe("short messages", () => {
     vi.useRealTimers();
     document.body.removeAttribute("data-scroll-locked");
   });
-  const show = async (text: string) => {
+  const show = async (text: string, kind: "success" | "error" = "success") => {
     render(
       <ThemeProvider>
         <Toasts />
       </ThemeProvider>,
     );
     act(() => {
-      toast.success(text);
+      toast[kind](text);
     });
     return screen.findByText(text);
   };
@@ -50,12 +50,14 @@ describe("short messages", () => {
   it("wait for an open dialog to close, and then get their five seconds", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     document.body.setAttribute("data-scroll-locked", "1");
-    const text = await show("Favourite not saved");
+    const text = await show("Favourite not saved", "error");
     const box = () => text.closest<HTMLElement>("[data-sonner-toaster]")!;
     expect(box().style.visibility).toBe("hidden");
     await act(() => vi.advanceTimersByTimeAsync(20_000)); // a long form
     document.body.removeAttribute("data-scroll-locked");
     await waitFor(() => expect(box().style.visibility).toBe(""));
+    // still recognisable as an error
+    expect(text.closest("[data-sonner-toast]")).toHaveAttribute("data-type", "error");
     await act(() => vi.advanceTimersByTimeAsync(4_000));
     expect(screen.getByText("Favourite not saved")).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(2_000));

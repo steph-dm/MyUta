@@ -347,6 +347,28 @@ describe("choosing artist and song", () => {
     expect(screen.queryByText("No artist found.")).not.toBeInTheDocument();
   });
 
+  it("looks for the songs again when the list is opened after a failure", async () => {
+    renderWithProviders(
+      <LogReviewDialog
+        open
+        onOpenChange={() => undefined}
+        preset={{ artist: { id: "a1", name: "YOASOBI" } }}
+      />,
+      [
+        {
+          request: { query: ARTIST_SONG_OPTIONS, variables: { id: "a1" } },
+          error: new Error("offline"),
+        },
+        songsMock([{ id: "s1", title: "アイドル" }]),
+      ],
+    );
+    const picker = await screen.findByRole("combobox", { name: "Song" });
+    await waitFor(() => {
+      if (picker.getAttribute("aria-expanded") === "false") fireEvent.click(picker);
+      expect(screen.getByRole("option", { name: "アイドル" })).toBeInTheDocument();
+    });
+  });
+
   it("does not carry a new song's genres and link over to the next new song", async () => {
     const answer = (title: string) => ({
       __typename: "Review",

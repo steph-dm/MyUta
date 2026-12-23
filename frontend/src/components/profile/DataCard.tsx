@@ -63,9 +63,10 @@ export default function DataCard() {
             : [{ message: "Service unavailable", extensions: { code: "SERVICE_UNAVAILABLE" } }],
         );
       }
+      const body = await res.blob();
       if (pageLeft()) return; // this account has just been signed out
       downloadBlob(
-        await res.blob(),
+        body,
         filenameFromDisposition(
           res.headers.get("Content-Disposition"),
           format === "bridge" ? "myuta-export.bridge.json" : `myuta-export.${format}`,

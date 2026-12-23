@@ -151,6 +151,7 @@ export default function SongDetail() {
           >
             <div className="space-y-4">
               <GoalEditor
+                key={song.id} // another song starts with its own number and no old error
                 songId={song.id}
                 machine={type}
                 goal={goals.get(type)}

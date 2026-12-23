@@ -163,7 +163,7 @@ export function SongCombobox({
   const { t } = useTranslation("reviews");
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const { data, error } = useQuery(ARTIST_SONG_OPTIONS, {
+  const { data, error, refetch } = useQuery(ARTIST_SONG_OPTIONS, {
     context: OWN_MESSAGE,
     variables: { id: artistId ?? "" },
     skip: !artistId,
@@ -176,7 +176,14 @@ export function SongCombobox({
   );
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        // look again after a failure; if that fails too, the list still says so
+        if (next && error) refetch().catch(() => undefined);
+      }}
+    >
       <PopoverTrigger asChild>
         <Button
           id={id}
