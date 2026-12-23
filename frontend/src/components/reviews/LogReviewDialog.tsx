@@ -340,6 +340,7 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
         setArtist(saved.artist);
         setSong(saved);
         setAttachment(null);
+        setExtras(emptyExtras); // they belong to the song just saved, not to the next new one
         setReview({
           ...emptyReview(review.machineType),
           date: review.date,

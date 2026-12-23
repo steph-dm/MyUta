@@ -38,6 +38,18 @@ interface ComboProps<T> {
   describedBy?: string;
 }
 
+const OWN_MESSAGE = { ownMessage: true }; // see lib/apollo.ts
+
+/** Not "none found": nobody could look. Adding still works; the server knows existing names. */
+function LoadFailed() {
+  const { t } = useTranslation();
+  return (
+    <p role="alert" className="px-3 py-3 text-center text-sm text-[var(--k-danger-light)]">
+      {t("errors.loadFailed")}
+    </p>
+  );
+}
+
 /** Artist picker: searches on the server, offers "Add …" when nothing matches exactly. */
 export function ArtistCombobox({
   id,
@@ -50,7 +62,8 @@ export function ArtistCombobox({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const deferred = useDebouncedValue(search);
-  const { data } = useQuery(ARTIST_OPTIONS, {
+  const { data, error } = useQuery(ARTIST_OPTIONS, {
+    context: OWN_MESSAGE,
     variables: { search: deferred.trim() || null },
     skip: !open,
   });
@@ -89,7 +102,7 @@ export function ArtistCombobox({
             onValueChange={setSearch}
           />
           <CommandList>
-            <CommandEmpty>{t("log.noArtists")}</CommandEmpty>
+            {error && !data ? <LoadFailed /> : <CommandEmpty>{t("log.noArtists")}</CommandEmpty>}
             <CommandGroup>
               {items.map((a) => (
                 <CommandItem
@@ -150,7 +163,8 @@ export function SongCombobox({
   const { t } = useTranslation("reviews");
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const { data } = useQuery(ARTIST_SONG_OPTIONS, {
+  const { data, error } = useQuery(ARTIST_SONG_OPTIONS, {
+    context: OWN_MESSAGE,
     variables: { id: artistId ?? "" },
     skip: !artistId,
   });
@@ -194,7 +208,7 @@ export function SongCombobox({
             onValueChange={setSearch}
           />
           <CommandList>
-            <CommandEmpty>{t("log.noSongs")}</CommandEmpty>
+            {error && !data ? <LoadFailed /> : <CommandEmpty>{t("log.noSongs")}</CommandEmpty>}
             <CommandGroup>
               {songs.map((s) => (
                 <CommandItem
