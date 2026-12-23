@@ -281,14 +281,21 @@
     border-radius: 6px;
   }
 
+  @media (max-width: 1023px), (pointer: coarse) {
+    .obsidian-select {
+      min-height: var(--k-touch-min);
+    }
+  }
+
   .obsidian-select:hover:not(:focus):not(:disabled) {
     border-color: var(--k-border-control-hover);
   }
 
+  /* An outline, not a box-shadow: Safari does not draw shadows on native selects. */
   .obsidian-select:focus-visible {
-    outline: none;
+    outline: 2px solid var(--k-focus-ring);
+    outline-offset: 1px;
     border-color: var(--k-primary);
-    box-shadow: 0 0 0 2px var(--k-primary-ring);
   }
 
   .obsidian-select option {
@@ -380,8 +387,23 @@ code {
   .k-beam,
   #app-sidebar,
   header,
-  aside[aria-label="Player"] {
+  #floating-player,
+  [data-sonner-toaster] {
     display: none !important;
+  }
+  /* Controls are useless on paper; section headings are buttons and stay. */
+  main button:not(:is(h2, h3) > button),
+  main select,
+  main input {
+    display: none !important;
+  }
+  main section {
+    overflow: visible !important;
+  }
+  main li,
+  main tr,
+  main .recharts-responsive-container {
+    break-inside: avoid;
   }
   #main {
     margin-left: 0 !important;

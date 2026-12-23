@@ -92,6 +92,7 @@ export default function FloatingPlayer() {
 
   return (
     <aside
+      id="floating-player"
       aria-label={t("player.title")}
       className="fixed bottom-0 inset-x-0 sm:inset-x-auto sm:bottom-4 sm:right-4 z-50 sm:w-[380px] bg-card border-t sm:border border-[var(--k-border-strong)] sm:rounded-xl obsidian-specular overflow-hidden"
     >
