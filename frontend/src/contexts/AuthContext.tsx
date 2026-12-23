@@ -72,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const previous = client.cache.readQuery({ query: ME })?.me;
       setSessionExpired(false);
       if (previous && previous.id !== u.id) {
-        await client.clearStore(); // another account: drop the old data
+        await client.cache.reset(); // another account: drop the old data (see logout)
       }
       client.cache.writeQuery({ query: ME, data: { me: u } });
       if (previous?.id === u.id) {
@@ -88,7 +88,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await logoutMutation();
     } finally {
       setSessionExpired(false);
-      await client.clearStore();
+      // Not clearStore(): it also drops the cache watches, so the UI would never hear about
+      // the write below and would keep showing the signed-out account (Apollo 3.14).
+      await client.cache.reset();
       client.cache.writeQuery({ query: ME, data: { me: null } });
     }
   }, [client, logoutMutation]);

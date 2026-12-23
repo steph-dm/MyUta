@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/contexts/AuthContext";
@@ -27,7 +27,8 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
     const next = location.pathname + location.search;
     return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
   }
-  return <>{children}</>;
+  // Another account starts with fresh pages: no rows, selections or form text carry over.
+  return <Fragment key={user.id}>{children}</Fragment>;
 }
 
 /** Only same-site paths are accepted as a redirect target (no //host, \\host or control chars). */

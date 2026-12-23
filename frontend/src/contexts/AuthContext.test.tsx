@@ -1,4 +1,4 @@
-import { ApolloClient, ApolloLink, InMemoryCache, Observable } from "@apollo/client";
+import { ApolloClient, ApolloLink, gql, InMemoryCache, Observable, useQuery } from "@apollo/client";
 import { ApolloProvider } from "@apollo/client/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -11,6 +11,12 @@ import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import { EmailCard } from "@/components/profile/AccountCards";
 import ResetPassword from "@/pages/auth/ResetPassword";
 import { renderWithProviders, serverInfoMock, testUser } from "@/test/utils";
+
+const LIBRARY = gql`
+  query Library {
+    probe
+  }
+`;
 
 function LocationProbe() {
   const loc = useLocation();
@@ -161,5 +167,101 @@ describe("EmailCard Google-only confirmation persistence", () => {
 
     await waitFor(() => expect(onMethodsChange).toHaveBeenCalledTimes(1));
     expect(toastSpy).toHaveBeenCalledWith(expect.stringContaining("new@example.com"));
+  });
+});
+
+describe("Leaving an account", () => {
+  const other = { ...testUser, id: "u2", email: "hanako@example.com", name: "花子" };
+
+  /** A signed-in page with a private query and a text field, on a server whose user can change. */
+  function setup() {
+    const server: { user: typeof testUser | null } = { user: testUser };
+    const link = new ApolloLink(
+      ({ operationName }) =>
+        new Observable((observer) => {
+          queueMicrotask(() => {
+            if (operationName === "Logout") {
+              server.user = null;
+              observer.next({ data: { logout: true } });
+            } else if (operationName === "Me") observer.next({ data: { me: server.user } });
+            else
+              observer.next({
+                data: { probe: `library of ${server.user?.name ?? "nobody"}` },
+              });
+            observer.complete();
+          });
+        }),
+    );
+    const client = new ApolloClient({ link, cache: new InMemoryCache() });
+    function Page() {
+      const { user, logout, signedIn } = useAuth();
+      const { data } = useQuery<{ probe: string }>(LIBRARY);
+      return (
+        <>
+          <p>{`signed in as ${user?.name}`}</p>
+          <p>{data?.probe}</p>
+          <input aria-label="notes" />
+          <button onClick={() => void logout()}>log out</button>
+          <button
+            onClick={() => {
+              server.user = other;
+              void signedIn(other);
+            }}
+          >
+            switch
+          </button>
+          <button onClick={() => void signedIn(testUser)}>sign in again</button>
+        </>
+      );
+    }
+    render(
+      <ApolloProvider client={client}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={["/reviews"]}>
+            <Routes>
+              <Route
+                path="/reviews"
+                element={
+                  <ProtectedRoute>
+                    <Page />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/login" element={<div>login-page</div>} />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </ApolloProvider>,
+    );
+    return client;
+  }
+
+  it("logs out of the UI as well: the page and its data are gone", async () => {
+    const client = setup();
+    await screen.findByText("library of 太郎");
+    fireEvent.click(screen.getByRole("button", { name: "log out" }));
+    expect(await screen.findByText("login-page")).toBeInTheDocument();
+    expect(screen.queryByText(/太郎/)).not.toBeInTheDocument();
+    expect(JSON.stringify(client.cache.extract())).not.toContain("太郎");
+  });
+
+  it("shows only the new account after someone else signs in", async () => {
+    setup();
+    await screen.findByText("library of 太郎");
+    fireEvent.change(screen.getByLabelText("notes"), { target: { value: "private" } });
+    fireEvent.click(screen.getByRole("button", { name: "switch" }));
+    expect(await screen.findByText("signed in as 花子")).toBeInTheDocument();
+    expect(await screen.findByText("library of 花子")).toBeInTheDocument();
+    expect(screen.queryByText(/太郎/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("notes")).toHaveValue("");
+  });
+
+  it("keeps what was typed when the same account signs in again", async () => {
+    setup();
+    await screen.findByText("library of 太郎");
+    fireEvent.change(screen.getByLabelText("notes"), { target: { value: "long note" } });
+    fireEvent.click(screen.getByRole("button", { name: "sign in again" }));
+    await screen.findByText("library of 太郎");
+    expect(screen.getByLabelText("notes")).toHaveValue("long note");
   });
 });
