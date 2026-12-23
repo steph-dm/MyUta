@@ -7,6 +7,8 @@
  * confirmed as signed in on this browser. It is a hint for the display. What stops a page
  * that missed it is the account header (see lib/apollo.ts), which the server checks.
  */
+import i18n from "@/i18n";
+
 const MARKER = "myuta-account"; // localStorage: account id, or "" after a confirmed sign-out
 const UNCONFIRMED = "myuta-signing-out"; // sessionStorage: account id
 const SWITCHED = "myuta-switched"; // sessionStorage: "1"
@@ -62,16 +64,50 @@ export function showPage() {
   document.documentElement.style.opacity = "";
 }
 
+let clearApp = () => {};
+
+/** Tells leavePage how to take the whole app down (set once, in index.tsx). */
+export function onLeavePage(clear: () => void) {
+  clearApp = clear;
+}
+
 /**
- * Replaces this page with a fresh load of `path`. What is on screen is hidden at once and stays
- * hidden, so a cancelled navigation (Stop, Esc) is repeated instead of leaving a blank page.
+ * Replaces this page with a fresh load of `path`. What is on screen is hidden at once. If the
+ * new page is not there soon (Stop was pressed, or the server hangs), the old one is removed
+ * for good and a link takes its place; when to go on is then up to the user.
  */
 export function leavePage(path: string) {
   if (leaving) return;
   leaving = true;
   hidePage();
   window.location.replace(path);
-  window.setInterval(() => window.location.replace(path), 60_000);
+  window.setTimeout(() => showLeftPage(path), 700);
+}
+
+function showLeftPage(path: string) {
+  try {
+    clearApp(); // nothing can render any more, neither content nor a late dialog or message
+  } catch (err: unknown) {
+    console.error("app_unmount_failed", { error: String(err) });
+  }
+  const signedOut = path === "/login"; // only used once the server has confirmed it
+  const message = document.createElement("p");
+  message.setAttribute("role", "status");
+  message.className = "text-sm";
+  message.textContent = signedOut ? i18n.t("signOut.done") : i18n.t("session.reload");
+  const link = document.createElement("a");
+  link.href = path;
+  link.className =
+    "inline-flex min-h-11 items-center rounded-md px-4 text-sm font-medium bg-[var(--k-primary)] text-[var(--k-primary-ink)] hover:bg-[var(--k-primary-hover)]";
+  link.textContent = signedOut ? i18n.t("signOut.toLogin") : i18n.t("session.load");
+  const page = document.createElement("main");
+  page.className =
+    "flex min-h-screen flex-col items-center justify-center gap-4 bg-background p-4 text-center text-foreground";
+  page.append(message, link);
+  document.body.replaceChildren(page);
+  document.documentElement.style.visibility = "";
+  document.documentElement.style.opacity = "";
+  link.focus();
 }
 
 export const currentPath = () => window.location.pathname + window.location.search;

@@ -15,6 +15,7 @@ describe("leaving a page of the previous account", () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     root.removeAttribute("style");
+    document.body.innerHTML = "";
   });
 
   it("hides the page at once and keeps it hidden until the new one is there", async () => {
@@ -26,13 +27,64 @@ describe("leaving a page of the previous account", () => {
     expect(hidden()).toBe(true);
   });
 
-  it("tries again when the navigation was cancelled", async () => {
+  describe("when the new page does not come (Stop, or a server that hangs)", () => {
+    const text = () => document.body.textContent;
+    const setup = async () => {
+      const page = await import("./accountPage");
+      await (await import("@/i18n")).default.loadNamespaces(["common"]);
+      document.body.innerHTML =
+        '<div id="root">田中太郎 57 takes<img src="photo.jpg" alt=""></div><div role="dialog">notes</div>';
+      return page;
+    };
+
+    it.each([
+      ["/login", "You are logged out.", "Go to sign-in"],
+      ["/dashboard", "This page has to be loaded again.", "Load page"],
+    ])("shows a link to %s within a second and nothing else", async (path, message, label) => {
+      const { leavePage, onLeavePage } = await setup();
+      const clear = vi.fn();
+      onLeavePage(clear);
+      leavePage(path);
+      vi.advanceTimersByTime(600);
+      expect(hidden()).toBe(true); // usually the new page is there by now
+      vi.advanceTimersByTime(300);
+      expect(clear).toHaveBeenCalledTimes(1);
+      expect(text()).toBe(message + label);
+      expect(document.images).toHaveLength(0);
+      expect(document.body.children).toHaveLength(1);
+      expect(hidden()).toBe(false);
+      const link = document.querySelector("a")!;
+      expect(link.getAttribute("href")).toBe(path);
+      expect(link).toHaveFocus();
+    });
+
+    it("leaves the next step to the user", async () => {
+      const { leavePage } = await setup();
+      leavePage("/login");
+      vi.advanceTimersByTime(600_000);
+      expect(replace).toHaveBeenCalledTimes(1);
+    });
+
+    it("removes the old page even if taking the app down fails", async () => {
+      const { leavePage, onLeavePage } = await setup();
+      const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      onLeavePage(() => {
+        throw new Error("unmount");
+      });
+      leavePage("/login");
+      vi.advanceTimersByTime(1_000);
+      expect(text()).not.toContain("田中太郎");
+      expect(text()).toContain("You are logged out.");
+      expect(error).toHaveBeenCalled();
+      error.mockRestore();
+    });
+  });
+
+  it("goes to one place only: the first reason wins", async () => {
     const { leavePage } = await import("./accountPage");
     leavePage("/login");
-    leavePage("/dashboard"); // the first reason wins; the new page load sorts out the rest
-    vi.advanceTimersByTime(60_000);
-    expect(replace.mock.calls).toEqual([["/login"], ["/login"]]);
-    expect(hidden()).toBe(true);
+    leavePage("/dashboard");
+    expect(replace.mock.calls).toEqual([["/login"]]);
   });
 
   it("shows a page again that was only hidden for the back/forward cache", async () => {

@@ -11,6 +11,7 @@ import { PlayerProvider } from "./contexts/PlayerContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { ErrorBoundary } from "./components/shared/chrome";
 import Toasts from "./components/shared/Toasts";
+import { onLeavePage } from "./lib/accountPage";
 import { createApolloClient } from "./lib/apollo";
 import { initAnalytics } from "./lib/analytics";
 import { router } from "./router";
@@ -28,7 +29,9 @@ window.addEventListener("vite:preloadError", (event) => {
 });
 window.setTimeout(() => sessionStorage.removeItem("myuta-chunk-reload"), 10_000);
 
-createRoot(document.getElementById("root")!).render(
+const root = createRoot(document.getElementById("root")!);
+onLeavePage(() => root.unmount());
+root.render(
   <StrictMode>
     <Suspense fallback={null}>
       <ErrorBoundary>

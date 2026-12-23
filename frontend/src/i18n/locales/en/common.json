@@ -151,14 +151,18 @@
     "expiredDesc": "Sign in again to continue. What you typed on this page is kept.",
     "unavailable": "The server cannot be reached right now. Your data is safe; please retry in a moment.",
     "switched": "This browser is now signed in as {{name}}. Anything not saved on the previous page was discarded.",
-    "notUpToDate": "Not up to date: the server cannot be reached."
+    "notUpToDate": "Not up to date: the server cannot be reached.",
+    "reload": "This page has to be loaded again.",
+    "load": "Load page"
   },
   "signOut": {
     "pending": "Logging out…",
     "failedTitle": "You are still signed in on this browser",
     "failedDesc": "The server did not confirm the log-out. Until it does, anyone using this browser can open your account. Please try again before you leave.",
     "retry": "Log out again",
-    "stay": "Go back to my account"
+    "stay": "Go back to my account",
+    "done": "You are logged out.",
+    "toLogin": "Go to sign-in"
   },
   "player": {
     "title": "Player",
