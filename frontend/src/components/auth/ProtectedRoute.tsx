@@ -1,14 +1,13 @@
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { useAuth } from "@/contexts/AuthContext";
-import SignOutScreen from "@/components/auth/SignOutScreen";
+import { useAccountGuard, useAuth } from "@/contexts/AuthContext";
 import { ErrorState, PageSkeleton } from "@/components/shared/chrome";
 
 /** Sends signed-out visitors to /login and brings them back afterwards (?next=). */
 export default function ProtectedRoute({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
-  const { user, loading, unavailable, retry, signOut } = useAuth();
+  const { user, loading, unavailable, retry } = useAuth();
   const location = useLocation();
   if (loading) {
     return (
@@ -28,8 +27,11 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
     const next = location.pathname + location.search;
     return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
   }
-  // Until the server confirms a sign-out, nothing of the account is on screen.
-  if (signOut) return <SignOutScreen phase={signOut} />;
+  return <PrivatePage>{children}</PrivatePage>;
+}
+
+function PrivatePage({ children }: { children: ReactNode }) {
+  useAccountGuard();
   return <>{children}</>;
 }
 

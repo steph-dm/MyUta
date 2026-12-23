@@ -51,19 +51,27 @@ export function takeAccountSwitchNote(): boolean {
 let leaving = false;
 
 export function hidePage() {
+  // opacity as well: a child with its own visibility (chart tooltips) would stay visible
   document.documentElement.style.visibility = "hidden";
+  document.documentElement.style.opacity = "0";
 }
 
 export function showPage() {
-  if (!leaving) document.documentElement.style.visibility = "";
+  if (leaving) return;
+  document.documentElement.style.visibility = "";
+  document.documentElement.style.opacity = "";
 }
 
-/** Replaces this page with a fresh load of `path`; what is on screen is hidden at once. */
+/**
+ * Replaces this page with a fresh load of `path`. What is on screen is hidden at once and stays
+ * hidden, so a cancelled navigation (Stop, Esc) is repeated instead of leaving a blank page.
+ */
 export function leavePage(path: string) {
   if (leaving) return;
   leaving = true;
   hidePage();
   window.location.replace(path);
+  window.setInterval(() => window.location.replace(path), 15_000);
 }
 
 export const currentPath = () => window.location.pathname + window.location.search;

@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { createBrowserRouter, Outlet } from "react-router-dom";
+import AccountGate from "@/components/auth/AccountGate";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import { PageSkeleton } from "@/components/shared/chrome";
 import { pages } from "@/router-preload";
@@ -24,30 +25,35 @@ const NotFound = lazy(pages.notFound);
 const page = (el: ReactNode) => <Suspense fallback={<PageSkeleton />}>{el}</Suspense>;
 
 export const router = createBrowserRouter([
-  { path: "/", element: page(<Landing />) },
-  { path: "/demo", element: page(<Demo />) },
-  { path: "/login", element: page(<Login />) },
-  { path: "/register", element: page(<Register />) },
-  { path: "/forgot-password", element: page(<ForgotPassword />) },
-  { path: "/reset-password", element: page(<ResetPassword />) },
-  { path: "/verify-email", element: page(<VerifyEmail />) },
   {
-    element: (
-      <ProtectedRoute>
-        <Suspense fallback={<PageSkeleton />}>
-          <AppLayout />
-        </Suspense>
-      </ProtectedRoute>
-    ),
+    element: <AccountGate />,
     children: [
-      { path: "/dashboard", element: page(<Dashboard />) },
-      { path: "/reviews", element: page(<Reviews />) },
-      { path: "/songs", element: page(<Songs />) },
-      { path: "/songs/:id", element: page(<SongDetail />) },
-      { path: "/artists", element: page(<Artists />) },
-      { path: "/artists/:id", element: page(<ArtistDetail />) },
-      { path: "/profile", element: page(<Profile />) },
+      { path: "/", element: page(<Landing />) },
+      { path: "/demo", element: page(<Demo />) },
+      { path: "/login", element: page(<Login />) },
+      { path: "/register", element: page(<Register />) },
+      { path: "/forgot-password", element: page(<ForgotPassword />) },
+      { path: "/reset-password", element: page(<ResetPassword />) },
+      { path: "/verify-email", element: page(<VerifyEmail />) },
+      {
+        element: (
+          <ProtectedRoute>
+            <Suspense fallback={<PageSkeleton />}>
+              <AppLayout />
+            </Suspense>
+          </ProtectedRoute>
+        ),
+        children: [
+          { path: "/dashboard", element: page(<Dashboard />) },
+          { path: "/reviews", element: page(<Reviews />) },
+          { path: "/songs", element: page(<Songs />) },
+          { path: "/songs/:id", element: page(<SongDetail />) },
+          { path: "/artists", element: page(<Artists />) },
+          { path: "/artists/:id", element: page(<ArtistDetail />) },
+          { path: "/profile", element: page(<Profile />) },
+        ],
+      },
+      { path: "*", element: <Outlet />, children: [{ path: "*", element: page(<NotFound />) }] },
     ],
   },
-  { path: "*", element: <Outlet />, children: [{ path: "*", element: page(<NotFound />) }] },
 ]);

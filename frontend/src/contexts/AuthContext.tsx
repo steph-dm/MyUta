@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -26,13 +27,21 @@ import {
   takeAccountSwitchNote,
   unconfirmedSignOut,
 } from "@/lib/accountPage";
-import { sessionEvents } from "@/lib/apollo";
+import { sessionEvents, USER_HEADER } from "@/lib/apollo";
+import { errorReason } from "@/lib/errors";
 import { trackEvent } from "@/lib/analytics";
 
 export type SignOutPhase = "pending" | "failed";
 
 /** A sign-out that takes longer counts as failed, so the user is not left guessing. */
 const SIGN_OUT_TIMEOUT_MS = 10_000;
+
+// AbortSignal.timeout() is missing in older browsers.
+function timeoutSignal(): AbortSignal {
+  const controller = new AbortController();
+  window.setTimeout(() => controller.abort(), SIGN_OUT_TIMEOUT_MS);
+  return controller.signal;
+}
 
 interface AuthContextValue {
   user: UserFieldsFragment | null;
@@ -53,6 +62,9 @@ interface AuthContextValue {
   signOut: SignOutPhase | null;
   /** Gives up on a failed sign-out and shows the account again. */
   staySignedIn: () => Promise<void>;
+  /** Leaves this page if another tab signed out or in as somebody else. */
+  checkAccount: () => void;
+  leaveForNewAccount: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -95,57 +107,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // --- one page load, one account (see lib/accountPage.ts) ---
 
+  // The marker this page has already taken into account; a different one is news.
   const [markerAtStart] = useState(accountMarker);
+  const seenMarker = useRef(markerAtStart);
+  const confirmAccount = useCallback((id: string) => {
+    setAccountMarker(id);
+    seenMarker.current = accountMarker();
+  }, []);
+
   const userId = user?.id;
   useEffect(() => {
-    if (!userId) return;
-    const marker = accountMarker();
-    // Another tab signed in or out while this one was still asking who is signed in.
-    if (marker !== markerAtStart && marker !== userId) leavePage(currentPath());
-    else setAccountMarker(userId);
-  }, [userId, markerAtStart]);
+    // Not if another tab changed it while this one was asking who is signed in: that is newer.
+    if (userId && (accountMarker() === seenMarker.current || accountMarker() === userId))
+      confirmAccount(userId);
+  }, [userId, confirmAccount]);
 
-  useEffect(() => {
-    const leaveForNewAccount = () => {
-      noteAccountSwitch();
-      leavePage("/dashboard");
-    };
-    const compare = () => {
-      const shown = client.cache.readQuery({ query: ME })?.me?.id;
-      const marker = accountMarker();
-      // null: storage is blocked or was cleared, which says nothing about the session
-      if (!shown || marker === null || marker === shown) return;
-      if (marker === "") leavePage("/login");
-      else leaveForNewAccount();
-    };
-    const onStorage = (e: StorageEvent) => {
-      if (isAccountMarker(e.key)) compare();
-    };
-    const onVisible = () => {
-      if (document.visibilityState === "visible") compare();
-    };
-    // The back/forward cache restores a page exactly as it was left. It goes in hidden and
-    // is shown again only if the same account is still signed in.
-    const onPageShow = (e: PageTransitionEvent) => {
-      if (e.persisted) {
-        compare();
-        if (accountMarker() === null) leavePage(currentPath());
-      }
-      showPage();
-    };
-    const off = sessionEvents.on("switched", leaveForNewAccount);
-    window.addEventListener("storage", onStorage);
-    document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("pagehide", hidePage);
-    window.addEventListener("pageshow", onPageShow);
-    return () => {
-      off();
-      window.removeEventListener("storage", onStorage);
-      document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("pagehide", hidePage);
-      window.removeEventListener("pageshow", onPageShow);
-    };
-  }, [client]);
+  const leaveForNewAccount = useCallback(() => {
+    setUnconfirmedSignOut(null);
+    noteAccountSwitch();
+    leavePage("/dashboard");
+  }, []);
+
+  const checkAccount = useCallback(() => {
+    const shown = client.cache.readQuery({ query: ME })?.me?.id;
+    const marker = accountMarker();
+    // null: storage is blocked or was cleared, which says nothing about the session
+    if (!shown || marker === null || marker === shown || marker === seenMarker.current) return;
+    if (marker === "") leavePage("/login");
+    else leaveForNewAccount();
+  }, [client, leaveForNewAccount]);
 
   const userName = user?.name;
   useEffect(() => {
@@ -156,7 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signedIn = useCallback(
     async (u: UserFieldsFragment) => {
       const previous = client.cache.readQuery({ query: ME })?.me;
-      setAccountMarker(u.id);
+      confirmAccount(u.id);
       if (previous && previous.id !== u.id) {
         leavePage("/dashboard");
         return;
@@ -167,19 +157,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await client.reFetchObservableQueries(); // same account after expiry: refresh the page data
       }
     },
-    [client],
+    [client, confirmAccount],
   );
 
   // --- signing out ---
 
+  // A reload while signing out carries on where it was (see the effect below).
   const [signOutState, setSignOutState] = useState<{ id: string; phase: SignOutPhase } | null>(
     () => {
       const id = unconfirmedSignOut();
       return id ? { id, phase: "pending" } : null;
     },
   );
-  // Tied to the account, so somebody else who signs in never sees it.
-  const signOut = signOutState && signOutState.id === userId ? signOutState.phase : null;
 
   const signedOut = useCallback(() => {
     setUnconfirmedSignOut(null);
@@ -188,28 +177,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /** Resolves to false when the server did not confirm the sign-out. */
-  const endSession = useCallback(async () => {
-    try {
-      const { data: d } = await logoutMutation({
-        context: { fetchOptions: { signal: AbortSignal.timeout?.(SIGN_OUT_TIMEOUT_MS) } },
-      });
-      if (!d?.logout) return false;
-    } catch (err: unknown) {
-      console.warn("logout_failed", { error: String(err) });
-      return false;
-    }
-    signedOut();
-    return true;
-  }, [logoutMutation, signedOut]);
+  const endSession = useCallback(
+    async (id: string) => {
+      try {
+        const { data: d } = await logoutMutation({
+          context: {
+            // Named here as well: after a reload this page does not know its account yet, and
+            // it must never sign out somebody else who signed in meanwhile.
+            headers: { [USER_HEADER]: id },
+            fetchOptions: { signal: timeoutSignal() },
+          },
+        });
+        if (!d?.logout) return false;
+      } catch (err: unknown) {
+        if (errorReason(err) === "ACCOUNT_CHANGED") {
+          leaveForNewAccount();
+          return true; // this account is no longer signed in here
+        }
+        console.warn("logout_failed", { error: String(err) });
+        return false;
+      }
+      signedOut();
+      return true;
+    },
+    [logoutMutation, signedOut, leaveForNewAccount],
+  );
 
   const logout = useCallback(async () => {
-    const id = client.cache.readQuery({ query: ME })?.me?.id;
+    const id = signOutState?.id ?? client.cache.readQuery({ query: ME })?.me?.id;
     if (!id) return;
     trackEvent({ name: "logout" });
     setUnconfirmedSignOut(id);
     setSignOutState({ id, phase: "pending" });
-    if (!(await endSession())) setSignOutState({ id, phase: "failed" });
-  }, [client, endSession]);
+    if (!(await endSession(id))) setSignOutState({ id, phase: "failed" });
+  }, [client, endSession, signOutState?.id]);
 
   const staySignedIn = useCallback(async () => {
     try {
@@ -217,35 +218,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { data: d } = await client.query({
         query: ME,
         fetchPolicy: "no-cache",
-        context: { queryDeduplication: false },
+        context: { queryDeduplication: false, fetchOptions: { signal: timeoutSignal() } },
       });
       if (!d.me) {
         signedOut();
         return;
       }
     } catch (err: unknown) {
+      if (errorReason(err) === "ACCOUNT_CHANGED") {
+        leaveForNewAccount();
+        return;
+      }
       console.warn("session_check_failed", { error: String(err) });
     }
     setUnconfirmedSignOut(null);
     setSignOutState(null);
-  }, [client, signedOut]);
+  }, [client, signedOut, leaveForNewAccount]);
 
-  // A reload while signing out: carry on, unless somebody else is signed in by now.
   const resumed = useRef(false);
-  const known = data !== undefined;
   useEffect(() => {
-    if (!known || resumed.current) return;
-    resumed.current = true;
     const id = unconfirmedSignOut();
-    if (!id) return;
-    if (id !== userId) {
-      setUnconfirmedSignOut(null);
-      return;
-    }
-    void endSession().then((confirmed) => {
+    if (resumed.current || !id) return;
+    resumed.current = true;
+    void endSession(id).then((confirmed) => {
       if (!confirmed) setSignOutState({ id, phase: "failed" });
     });
-  }, [known, userId, endSession]);
+  }, [endSession]);
 
   const retry = useCallback(async () => {
     try {
@@ -268,8 +266,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signedIn,
       logout,
       signedOut,
-      signOut,
+      signOut: signOutState?.phase ?? null,
       staySignedIn,
+      checkAccount,
+      leaveForNewAccount,
     }),
     [
       user,
@@ -282,8 +282,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signedIn,
       logout,
       signedOut,
-      signOut,
+      signOutState?.phase,
       staySignedIn,
+      checkAccount,
+      leaveForNewAccount,
     ],
   );
 
@@ -302,4 +304,42 @@ export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be used within AuthProvider");
   return ctx;
+}
+
+/**
+ * For pages with private data: leaves them as soon as the account they show is no longer the
+ * one signed in on this browser. Public pages are left alone.
+ */
+export function useAccountGuard() {
+  const { checkAccount, leaveForNewAccount } = useAuth();
+  useLayoutEffect(() => {
+    checkAccount(); // the account may have changed while a public page was open
+    const onStorage = (e: StorageEvent) => {
+      if (isAccountMarker(e.key)) checkAccount();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") checkAccount();
+    };
+    // The back/forward cache restores a page exactly as it was left. It goes in hidden and
+    // is shown again only if the same account is still signed in.
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) {
+        checkAccount();
+        if (unconfirmedSignOut() || accountMarker() === null) leavePage(currentPath());
+      }
+      showPage();
+    };
+    const off = sessionEvents.on("switched", leaveForNewAccount);
+    window.addEventListener("storage", onStorage);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pagehide", hidePage);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      off();
+      window.removeEventListener("storage", onStorage);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pagehide", hidePage);
+      window.removeEventListener("pageshow", onPageShow);
+    };
+  }, [checkAccount, leaveForNewAccount]);
 }

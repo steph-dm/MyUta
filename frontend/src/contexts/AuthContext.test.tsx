@@ -1,7 +1,15 @@
-import { ApolloClient, ApolloLink, gql, InMemoryCache, Observable, useQuery } from "@apollo/client";
+import {
+  ApolloClient,
+  ApolloError,
+  ApolloLink,
+  gql,
+  InMemoryCache,
+  Observable,
+  useQuery,
+} from "@apollo/client";
 import { ApolloProvider } from "@apollo/client/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import { CHANGE_EMAIL, ME } from "@/graphql/account";
@@ -9,6 +17,7 @@ import { createApolloClient, sessionEvents } from "@/lib/apollo";
 import { leavePage } from "@/lib/accountPage";
 import { AuthProvider, useAuth } from "./AuthContext";
 import { ThemeProvider } from "./ThemeContext";
+import AccountGate from "@/components/auth/AccountGate";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import { EmailCard } from "@/components/profile/AccountCards";
 import ResetPassword from "@/pages/auth/ResetPassword";
@@ -180,7 +189,7 @@ describe("EmailCard Google-only confirmation persistence", () => {
 describe("One page load, one account", () => {
   const other = { ...testUser, id: "u2", email: "hanako@example.com", name: "花子" };
   const leave = vi.mocked(leavePage);
-  type Answer = "ok" | "error" | "false" | "never";
+  type Answer = "ok" | "error" | "false" | "never" | "changed";
 
   beforeEach(() => {
     localStorage.clear();
@@ -193,21 +202,48 @@ describe("One page load, one account", () => {
   });
 
   /** A signed-in page with a private query and a text field, on a server the test controls. */
-  function setup(start: Partial<{ user: typeof testUser | null; logout: Answer }> = {}) {
+  function setup(
+    start: Partial<{ user: typeof testUser | null; logout: Answer; down: boolean }> = {},
+    path = "/reviews",
+  ) {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const server = { user: testUser as typeof testUser | null, logout: "ok" as Answer, ...start };
+    const server = {
+      user: testUser as typeof testUser | null,
+      logout: "ok" as Answer,
+      down: false,
+      ...start,
+    };
     const calls: string[] = [];
+    const logoutFor: (string | undefined)[] = [];
     const link = new ApolloLink(
-      ({ operationName }) =>
+      (operation) =>
         new Observable((observer) => {
+          const { operationName } = operation;
           calls.push(operationName);
+          const context = operation.getContext() as {
+            headers?: Record<string, string>;
+            fetchOptions?: { signal?: AbortSignal };
+          };
+          if (operationName === "Logout") logoutFor.push(context.headers?.["X-MyUta-User"]);
+          context.fetchOptions?.signal?.addEventListener("abort", () =>
+            observer.error(new Error("aborted")),
+          );
           const answer = (data: Record<string, unknown>) => {
             observer.next({ data });
             observer.complete();
           };
           queueMicrotask(() => {
-            if (operationName === "Logout") {
+            if (server.down) observer.error(new Error("offline"));
+            else if (operationName === "Logout") {
               if (server.logout === "error") observer.error(new Error("offline"));
+              else if (server.logout === "changed")
+                observer.error(
+                  new ApolloError({
+                    graphQLErrors: [
+                      { message: "x", extensions: { reason: "ACCOUNT_CHANGED" } } as never,
+                    ],
+                  }),
+                );
               else if (server.logout !== "never") {
                 if (server.logout === "ok") server.user = null;
                 answer({ logout: server.logout === "ok" });
@@ -237,24 +273,27 @@ describe("One page load, one account", () => {
       <ApolloProvider client={client}>
         <ThemeProvider>
           <AuthProvider>
-            <MemoryRouter initialEntries={["/reviews"]}>
+            <MemoryRouter initialEntries={[path]}>
               <Routes>
-                <Route
-                  path="/reviews"
-                  element={
-                    <ProtectedRoute>
-                      <Page />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route path="/login" element={<div>login-page</div>} />
+                <Route element={<AccountGate />}>
+                  <Route
+                    path="/reviews"
+                    element={
+                      <ProtectedRoute>
+                        <Page />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route path="/login" element={<div>login-page</div>} />
+                  <Route path="/reset-password" element={<div>reset-page</div>} />
+                </Route>
               </Routes>
             </MemoryRouter>
           </AuthProvider>
         </ThemeProvider>
       </ApolloProvider>,
     );
-    return { server, calls, view };
+    return { server, calls, logoutFor, view };
   }
   const ready = () => screen.findByText("library of 太郎");
   const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
@@ -300,13 +339,19 @@ describe("One page load, one account", () => {
     },
   );
 
-  it("gives up waiting for a server that does not answer", async () => {
-    const timeout = vi.spyOn(AbortSignal, "timeout");
-    setup({ logout: "never" });
-    await ready();
-    click("log out");
-    await waitFor(() => expect(timeout).toHaveBeenCalledWith(10_000));
-    expect(screen.getByRole("status")).toHaveTextContent("Logging out");
+  it("says so after ten seconds without an answer", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      setup({ logout: "never" });
+      await ready();
+      click("log out");
+      await act(() => vi.advanceTimersByTimeAsync(9_000));
+      expect(screen.getByRole("status")).toHaveTextContent("Logging out");
+      await act(() => vi.advanceTimersByTimeAsync(1_100));
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("goes back to the account on request, or leaves if the session is gone after all", async () => {
@@ -326,20 +371,49 @@ describe("One page load, one account", () => {
     await waitFor(() => expect(leave).toHaveBeenCalledWith("/login"));
   });
 
-  it("continues an unconfirmed sign-out after a reload, without showing the account", async () => {
+  it.each(["/reviews", "/login"])(
+    "keeps the warning on %s after a reload, even while the server is down",
+    async (path) => {
+      sessionStorage.setItem("myuta-signing-out", "u1");
+      const { server, calls, logoutFor } = setup({ down: true }, path);
+      expect(await screen.findByRole("alert")).toHaveTextContent("anyone using this browser");
+      expect(screen.queryByText("login-page")).not.toBeInTheDocument();
+      expect(calls).not.toContain("Library");
+      expect(logoutFor).toEqual(["u1"]); // never somebody else's session
+
+      server.down = false;
+      click("Log out again");
+      await waitFor(() => expect(leave).toHaveBeenCalledWith("/login"));
+    },
+  );
+
+  it("tells the other tabs when only the answer to the sign-out was lost", async () => {
     sessionStorage.setItem("myuta-signing-out", "u1");
-    const { calls } = setup({ logout: "error" });
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
-    expect(calls).toContain("Logout");
-    expect(calls).not.toContain("Library");
+    localStorage.setItem("myuta-account", "u1");
+    setup({ user: null }); // the server has ended the session, a reload finds out
+    await waitFor(() => expect(leave).toHaveBeenCalledWith("/login"));
+    expect(localStorage.getItem("myuta-account")).toBe("");
+    expect(sessionStorage.getItem("myuta-signing-out")).toBeNull();
   });
 
-  it("does not show another account's failed sign-out to whoever signs in next", async () => {
-    sessionStorage.setItem("myuta-signing-out", "somebody-else");
-    const { calls } = setup();
-    await ready();
-    expect(calls).not.toContain("Logout");
+  it("never signs out somebody else who signed in meanwhile", async () => {
+    sessionStorage.setItem("myuta-signing-out", "u1");
+    setup({ user: other, logout: "changed" });
+    await waitFor(() => expect(leave).toHaveBeenCalledWith("/dashboard"));
     expect(sessionStorage.getItem("myuta-signing-out")).toBeNull();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("leaves public pages alone and checks when a private page opens", async () => {
+    localStorage.setItem("myuta-account", "u1");
+    const { view } = setup({}, "/reset-password");
+    await screen.findByText("reset-page");
+    inOtherTab("");
+    sessionEvents.emit("switched");
+    window.dispatchEvent(new Event("pagehide"));
+    expect(leave).not.toHaveBeenCalled();
+    expect(document.documentElement.style.visibility).toBe("");
+    view.unmount();
   });
 
   it("follows a sign-out or another sign-in in a different tab", async () => {
@@ -392,6 +466,17 @@ describe("One page load, one account", () => {
     localStorage.setItem("myuta-account", "");
     restore();
     expect(leave).toHaveBeenLastCalledWith("/login");
+
+    // an older page of the same tab while a sign-out is unconfirmed, or storage is blocked
+    localStorage.setItem("myuta-account", "u1");
+    sessionStorage.setItem("myuta-signing-out", "u1");
+    restore();
+    expect(leave).toHaveBeenLastCalledWith("/");
+    sessionStorage.clear();
+    leave.mockClear();
+    localStorage.removeItem("myuta-account");
+    restore();
+    expect(leave).toHaveBeenLastCalledWith("/");
   });
 
   it("loads the page again when the server says another account is signed in", async () => {

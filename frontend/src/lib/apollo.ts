@@ -7,6 +7,9 @@ export const GRAPHQL_URL = import.meta.env.VITE_GRAPHQL_URL ?? "/graphql";
 /** Sent with every API request; the server rejects requests without it (CSRF protection). */
 export const CLIENT_HEADER = { "X-MyUta-Client": "web" } as const;
 
+/** Optional header, checked by the server: see requestHeaders. */
+export const USER_HEADER = "X-MyUta-User";
+
 let pageAccount: () => string | undefined = () => undefined;
 
 /**
@@ -17,7 +20,7 @@ let pageAccount: () => string | undefined = () => undefined;
  */
 export function requestHeaders(): Record<string, string> {
   const id = pageAccount();
-  return id ? { ...CLIENT_HEADER, "X-MyUta-User": id } : { ...CLIENT_HEADER };
+  return id ? { ...CLIENT_HEADER, [USER_HEADER]: id } : { ...CLIENT_HEADER };
 }
 
 /** True when the server refused a request because another account is signed in by now. */
