@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -114,5 +114,33 @@ describe("AppLayout IME guards and mobile FloatingPlayer spacing", () => {
     } finally {
       window.matchMedia = origMatch;
     }
+  });
+});
+
+describe("AppLayout and the player", () => {
+  it("ends playback when the signed-in area closes, so the next account does not inherit it", async () => {
+    function Shell() {
+      const { current, play } = usePlayer();
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <output data-testid="playing">{current?.title ?? "nothing"}</output>
+          <button
+            onClick={() =>
+              play({ url: "https://youtu.be/aaaaaaaaaaa", title: "群青", artist: "YOASOBI" })
+            }
+          >
+            start song
+          </button>
+          <button onClick={() => setOpen(false)}>leave</button>
+          {open && <AppLayout />}
+        </>
+      );
+    }
+    renderWithProviders(<Shell />, [dashMock], "/dashboard");
+    fireEvent.click(await screen.findByRole("button", { name: "start song" }));
+    expect(screen.getByTestId("playing")).toHaveTextContent("群青");
+    fireEvent.click(screen.getByRole("button", { name: "leave" }));
+    await waitFor(() => expect(screen.getByTestId("playing")).toHaveTextContent("nothing"));
   });
 });

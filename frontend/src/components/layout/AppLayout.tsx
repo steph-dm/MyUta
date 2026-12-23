@@ -54,7 +54,9 @@ function isEditableTarget(target: EventTarget | null): boolean {
 export default function AppLayout() {
   const { t } = useTranslation(["common", "reviews", "artists"]);
   const { user, logout } = useAuth();
-  const { current: playerCurrent } = usePlayer();
+  const { current: playerCurrent, stop: stopPlayer } = usePlayer();
+  // The queue outlives this layout: end it on sign-out, or the next account would inherit it.
+  useEffect(() => stopPlayer, [stopPlayer]);
   const location = useLocation();
   const isLarge = useMediaQuery("(min-width: 1024px)");
   const isApple =
