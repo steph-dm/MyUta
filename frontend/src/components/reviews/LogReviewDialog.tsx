@@ -503,7 +503,7 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
               />
             </div>
             <div className="shrink-0 flex flex-wrap justify-end gap-2 border-t border-border bg-rail/85 px-5 py-3">
-              <Button type="button" variant="outline" onClick={requestClose}>
+              <Button type="button" variant="outline" disabled={loading} onClick={requestClose}>
                 {t("common:actions.cancel")}
               </Button>
               <Button type="submit" disabled={loading || reading}>

@@ -50,7 +50,7 @@ function EditArtistForm({ artist, onClose, onMerged }: EditArtistProps & { artis
   });
 
   const { requestClose, confirmation } = useDiscardGuard({
-    dirty: name !== artist.name,
+    dirty: name.trim() !== artist.name,
     busy: loading,
     onClose,
   });
@@ -120,7 +120,7 @@ function EditArtistForm({ artist, onClose, onMerged }: EditArtistProps & { artis
               <FieldError id={`${id}-error`} message={error} />
             </div>
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={requestClose}>
+              <Button type="button" variant="outline" disabled={loading} onClick={requestClose}>
                 {t("common:actions.cancel")}
               </Button>
               <Button type="submit" disabled={loading}>

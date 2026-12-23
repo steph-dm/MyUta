@@ -44,6 +44,7 @@ describe("closing an edit dialog", () => {
   it("asks before throwing edits away, and keeps them on request", async () => {
     const onClose = vi.fn();
     render(<Editor onClose={onClose} />);
+    screen.getByLabelText("text").focus();
     type("new");
     escape();
     expect(question()).toBeInTheDocument();
@@ -51,6 +52,7 @@ describe("closing an edit dialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
     await waitFor(() => expect(question()).not.toBeInTheDocument());
     expect(screen.getByLabelText("text")).toHaveValue("new");
+    await waitFor(() => expect(screen.getByLabelText("text")).toHaveFocus());
     escape();
     fireEvent.click(screen.getByRole("button", { name: "Discard" }));
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -74,5 +76,32 @@ describe("closing an edit dialog", () => {
     escape();
     expect(question()).not.toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe("focus after a dialog closes", () => {
+  function Opener() {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button onClick={() => setOpen(true)}>edit</button>
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent aria-describedby={undefined}>
+            <DialogTitle>Edit</DialogTitle>
+            <input aria-label="text" />
+          </DialogContent>
+        </Dialog>
+      </>
+    );
+  }
+
+  it("returns to the button that opened it", async () => {
+    render(<Opener />);
+    const opener = screen.getByRole("button", { name: "edit" });
+    opener.focus();
+    fireEvent.click(opener);
+    await waitFor(() => expect(screen.getByLabelText("text")).toHaveFocus());
+    fireEvent.keyDown(screen.getByLabelText("text"), { key: "Escape" });
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 });

@@ -94,7 +94,7 @@ function EditReviewForm({ review, song, onClose }: Props & { review: ReviewCoreF
               <ReviewFields value={values} onChange={setValues} errors={errors} />
             </div>
             <div className="shrink-0 flex justify-end gap-2 border-t border-border bg-rail/85 px-5 py-3">
-              <Button type="button" variant="outline" onClick={requestClose}>
+              <Button type="button" variant="outline" disabled={loading} onClick={requestClose}>
                 {t("common:actions.cancel")}
               </Button>
               <Button type="submit" disabled={loading}>

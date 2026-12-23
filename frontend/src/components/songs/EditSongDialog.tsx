@@ -49,9 +49,9 @@ function EditSongForm({ song, onClose }: { song: SongSummaryFragment; onClose: (
   const [update, { loading }] = useMutation(UPDATE_SONG, { refetchQueries: REVIEW_LISTS });
   const { requestClose, confirmation } = useDiscardGuard({
     dirty:
-      title !== song.title ||
-      artistName !== song.artist.name ||
-      extras.youtubeUrl !== initialExtras.youtubeUrl ||
+      title.trim() !== song.title ||
+      artistName.trim() !== song.artist.name ||
+      extras.youtubeUrl.trim() !== initialExtras.youtubeUrl ||
       [...extras.genres].sort().join() !== [...initialExtras.genres].sort().join(),
     busy: loading,
     onClose,
@@ -137,7 +137,7 @@ function EditSongForm({ song, onClose }: { song: SongSummaryFragment; onClose: (
               errors={errors}
             />
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={requestClose}>
+              <Button type="button" variant="outline" disabled={loading} onClick={requestClose}>
                 {t("common:actions.cancel")}
               </Button>
               <Button type="submit" disabled={loading}>
