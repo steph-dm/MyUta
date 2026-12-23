@@ -6,6 +6,7 @@ import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useLoadErrorCard } from "@/lib/loadError";
 import { cn } from "@/lib/utils";
 
 export function EmptyState({
@@ -31,16 +32,20 @@ export function EmptyState({
   );
 }
 
-/** Error message with a retry button. */
+/** Shown instead of content that could not be loaded: what failed, what is safe, Retry. */
 export function ErrorState({ onRetry, message }: { onRetry?: () => void; message?: string }) {
   const { t } = useTranslation();
+  useLoadErrorCard();
   return (
     <div
       role="alert"
       className="flex flex-col items-center gap-3 rounded-[10px] border border-[var(--k-danger-ring)] bg-dangerBg/80 py-10 px-4 text-center"
     >
       <AlertTriangle className="h-7 w-7 text-[var(--k-danger-light)]" aria-hidden="true" />
-      <p className="text-sm text-foreground">{message ?? t("errors.loadFailed")}</p>
+      <div className="space-y-1 text-sm">
+        <p className="text-foreground">{message ?? t("errors.loadFailed")}</p>
+        {!message && <p className="text-muted-foreground">{t("errors.dataSafe")}</p>}
+      </div>
       {onRetry && (
         <Button variant="outline" size="sm" onClick={onRetry}>
           {t("actions.retry")}

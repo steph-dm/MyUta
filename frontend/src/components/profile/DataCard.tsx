@@ -43,7 +43,6 @@ export default function DataCard() {
           headers: requestHeaders(),
         });
       } catch {
-        sessionEvents.emit("unavailable");
         throw new UploadError([
           { message: "Network error", extensions: { code: "NETWORK_ERROR" } },
         ]);
@@ -57,13 +56,11 @@ export default function DataCard() {
         if (res.status === 401 || errors.some((e) => e.extensions?.code === "UNAUTHENTICATED")) {
           sessionEvents.emit("expired");
         }
-        if (
-          res.status === 503 ||
-          errors.some((e) => e.extensions?.code === "SERVICE_UNAVAILABLE")
-        ) {
-          sessionEvents.emit("unavailable");
-        }
-        throw new UploadError(errors);
+        throw new UploadError(
+          errors.length || res.status < 500
+            ? errors
+            : [{ message: "Service unavailable", extensions: { code: "SERVICE_UNAVAILABLE" } }],
+        );
       }
       downloadBlob(
         await res.blob(),

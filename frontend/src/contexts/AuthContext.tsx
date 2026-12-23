@@ -29,6 +29,7 @@ import {
 } from "@/lib/accountPage";
 import { sessionEvents, USER_HEADER } from "@/lib/apollo";
 import { errorReason } from "@/lib/errors";
+import { loadErrorShown } from "@/lib/loadError";
 import { trackEvent } from "@/lib/analytics";
 
 export type SignOutPhase = "pending" | "failed";
@@ -95,15 +96,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [client],
   );
 
+  // A load failed. The page says so where its content is missing; a short message is only for
+  // pages that still show older data (or nothing that needed the server).
   useEffect(() => {
     let last = 0;
-    return sessionEvents.on("unavailable", () => {
-      if (Date.now() - last > 10_000) {
-        last = Date.now();
-        toast.error(t("common:session.unavailable"), { id: "service-unavailable" });
+    let timer = 0;
+    const report = () => {
+      if (loadErrorShown()) return;
+      if (document.body.hasAttribute("data-scroll-locked")) {
+        timer = window.setTimeout(report, 1000); // a dialog is open: say it afterwards
+        return;
       }
+      if (Date.now() - last <= 10_000) return;
+      last = Date.now();
+      const shown = client.cache.readQuery({ query: ME })?.me;
+      toast.error(i18n.t(shown ? "common:session.notUpToDate" : "common:session.unavailable"), {
+        id: "service-unavailable",
+      });
+    };
+    const off = sessionEvents.on("unavailable", () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(report, 300); // the page renders its own answer first
     });
-  }, [t]);
+    return () => {
+      off();
+      window.clearTimeout(timer);
+    };
+  }, [client, i18n]);
 
   // --- one page load, one account (see lib/accountPage.ts) ---
 

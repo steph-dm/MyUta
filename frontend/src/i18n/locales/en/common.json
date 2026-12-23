@@ -78,6 +78,7 @@
   "errors": {
     "generic": "Something went wrong. Please try again.",
     "loadFailed": "The data could not be loaded.",
+    "dataSafe": "Your data is safe. Please try again in a moment.",
     "unexpected": "An unexpected error occurred.",
     "notFoundTitle": "Page not found",
     "notFoundDesc": "This page does not exist or has moved.",
@@ -143,7 +144,8 @@
     "expiredTitle": "Your session has ended",
     "expiredDesc": "Sign in again to continue. What you typed on this page is kept.",
     "unavailable": "The server cannot be reached right now. Your data is safe; please retry in a moment.",
-    "switched": "This browser is now signed in as {{name}}. Anything not saved on the previous page was discarded."
+    "switched": "This browser is now signed in as {{name}}. Anything not saved on the previous page was discarded.",
+    "notUpToDate": "Not up to date: the server cannot be reached."
   },
   "signOut": {
     "pending": "Logging out…",

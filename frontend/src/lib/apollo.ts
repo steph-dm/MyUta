@@ -1,5 +1,6 @@
 import { ApolloClient, ApolloLink, createHttpLink, from, InMemoryCache } from "@apollo/client";
 import { onError } from "@apollo/client/link/error";
+import { getMainDefinition } from "@apollo/client/utilities";
 import { ME } from "@/graphql/account";
 
 export const GRAPHQL_URL = import.meta.env.VITE_GRAPHQL_URL ?? "/graphql";
@@ -81,8 +82,11 @@ const errorLink = onError(({ graphQLErrors, networkError, operation }) => {
   ) {
     sessionEvents.emit("expired");
   }
-  // A failed sign-out has its own screen, which says what this means.
-  if (operation.operationName === "Logout") return;
+  // Whatever started a change (form, button, sign-out) shows its own error, and so do
+  // queries that say so in their context.
+  if (operation.getContext().ownMessage) return;
+  const definition = getMainDefinition(operation.query);
+  if (definition.kind === "OperationDefinition" && definition.operation === "mutation") return;
   const status = (networkError as { statusCode?: number } | null)?.statusCode;
   const isMe = operation.operationName === "Me";
   if (

@@ -1,10 +1,12 @@
 import { useCallback } from "react";
 import { useMutation } from "@apollo/client";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { UPDATE_PROFILE } from "@/graphql/account";
 import { useAuth } from "@/contexts/AuthContext";
 import { currentLanguage, type AppLanguage } from "@/i18n";
 import { trackEvent } from "@/lib/analytics";
+import { errorMessage } from "@/lib/errors";
 
 /**
  * Single source of truth for switching UI language.
@@ -26,6 +28,7 @@ export function useLanguageSwitch() {
       if (user) {
         void updateProfile({ variables: { input: { language: lng } } }).catch((err: unknown) => {
           console.warn("language_profile_persist_failed", { lng, error: String(err) });
+          toast.error(errorMessage(err, i18n.t));
         });
       }
     },

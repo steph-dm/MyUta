@@ -32,7 +32,6 @@ export async function uploadMutation<TData, TVars extends Record<string, unknown
       body,
     });
   } catch {
-    sessionEvents.emit("unavailable");
     throw new UploadError([{ message: "Network error", extensions: { code: "NETWORK_ERROR" } }]);
   }
   const json = (await res.json().catch(() => ({}))) as {
@@ -43,9 +42,6 @@ export async function uploadMutation<TData, TVars extends Record<string, unknown
     if (isAccountChanged(json.errors)) sessionEvents.emit("switched");
     if (json.errors.some((e) => e.extensions?.code === "UNAUTHENTICATED")) {
       sessionEvents.emit("expired");
-    }
-    if (json.errors.some((e) => e.extensions?.code === "SERVICE_UNAVAILABLE")) {
-      sessionEvents.emit("unavailable");
     }
     throw new UploadError(json.errors);
   }
@@ -62,7 +58,6 @@ export async function uploadMutation<TData, TVars extends Record<string, unknown
     ]);
   }
   if (res.status === 500 || res.status === 503) {
-    sessionEvents.emit("unavailable");
     throw new UploadError([
       { message: "Service unavailable", extensions: { code: "SERVICE_UNAVAILABLE" } },
     ]);

@@ -103,4 +103,13 @@ describe("the account a request is made for", () => {
     await client.query({ query: DASHBOARD }).catch(() => undefined);
     expect(unavailable).toHaveBeenCalledTimes(1);
   });
+
+  it("leaves a failed save to the form or button that started it", async () => {
+    const client = signedInClient();
+    fetchMock.mockImplementation(async () => json({}, 503));
+    await client
+      .mutate({ mutation: DELETE_REVIEWS, variables: { ids: ["r1"] } })
+      .catch(() => undefined);
+    expect(unavailable).not.toHaveBeenCalled();
+  });
 });

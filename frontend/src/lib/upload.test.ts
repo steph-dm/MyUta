@@ -45,19 +45,20 @@ describe("uploadMutation session and HTTP error handling", () => {
     }
   });
 
-  it("emits service unavailable on HTTP 503 and network failure", async () => {
+  it("reports HTTP 503 and a lost connection once, to the dialog that sent the file", async () => {
     const unavailable = vi.fn();
     const off = sessionEvents.on("unavailable", unavailable);
+    const failure = () =>
+      uploadMutation(EXTRACT_REVIEW, {}, "image", sampleFile()).then(
+        () => expect.unreachable("should reject"),
+        (e: UploadError) => e.errors[0]?.extensions?.code,
+      );
     try {
       vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("", { status: 503 }));
-      await expect(uploadMutation(EXTRACT_REVIEW, {}, "image", sampleFile())).rejects.toThrow(
-        UploadError,
-      );
+      expect(await failure()).toBe("SERVICE_UNAVAILABLE");
       vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("Failed to fetch"));
-      await expect(uploadMutation(EXTRACT_REVIEW, {}, "image", sampleFile())).rejects.toThrow(
-        UploadError,
-      );
-      expect(unavailable).toHaveBeenCalledTimes(2);
+      expect(await failure()).toBe("NETWORK_ERROR");
+      expect(unavailable).not.toHaveBeenCalled();
     } finally {
       off();
     }

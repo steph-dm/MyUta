@@ -70,8 +70,10 @@ export default function CommandPalette({ open, onOpenChange, onLogTake }: Comman
   const [query, setQuery] = useState("");
   const [remote, setRemote] = useState<RemoteResults>(EMPTY_REMOTE);
   const [wasOpen, setWasOpen] = useState(open);
-  const [searchSongs] = useLazyQuery(SONGS, { fetchPolicy: "network-only" });
-  const [searchArtists] = useLazyQuery(ARTISTS, { fetchPolicy: "network-only" });
+  // the palette says itself when the search failed
+  const search = { fetchPolicy: "network-only", context: { ownMessage: true } } as const;
+  const [searchSongs] = useLazyQuery(SONGS, search);
+  const [searchArtists] = useLazyQuery(ARTISTS, search);
 
   // Reset even when closed externally via the open prop (e.g. Ctrl+K toggle in AppLayout).
   if (wasOpen !== open) {
