@@ -7,7 +7,7 @@ import { History } from "lucide-react";
 import { DASHBOARD, REVIEWS } from "@/graphql/reviews";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import UserAvatar from "@/components/ui/user-avatar";
-import { ListSkeleton, MachineBadge, ScoreBadge } from "@/components/shared";
+import { ErrorState, ListSkeleton, MachineBadge, ScoreBadge } from "@/components/shared";
 import {
   DeleteAccountCard,
   EmailCard,
@@ -25,7 +25,12 @@ export default function Profile() {
   const { t } = useTranslation("profile");
   const { user } = useAuth();
   const { data: stats } = useQuery(DASHBOARD);
-  const { data: recent, loading } = useQuery(REVIEWS, { variables: { limit: 5 } });
+  const {
+    data: recent,
+    loading,
+    error: recentError,
+    refetch: refetchRecent,
+  } = useQuery(REVIEWS, { variables: { limit: 5 } });
   const [methodsVersion, setMethodsVersion] = useState(0);
   const reloadMethods = () => setMethodsVersion((v) => v + 1);
   const methods = useMethods(user?.id, methodsVersion);
@@ -107,7 +112,9 @@ export default function Profile() {
           <CardDescription>{t("recent.description")}</CardDescription>
         </CardHeader>
         <CardContent>
-          {loading && !recent ? (
+          {recentError && !recent ? (
+            <ErrorState onRetry={() => void refetchRecent()} />
+          ) : loading && !recent ? (
             <ListSkeleton rows={3} />
           ) : (recent?.reviews.items ?? []).length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("recent.none")}</p>

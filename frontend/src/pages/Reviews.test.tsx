@@ -1,6 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useLocation } from "react-router-dom";
+import { DASHBOARD } from "@/graphql/reviews";
 import { renderWithProviders } from "@/test/utils";
 import Reviews from "./Reviews";
 
@@ -35,5 +36,20 @@ describe("Reviews page opened from the Share menu", () => {
   it("explains when the share could not be received", async () => {
     renderWithProviders(<Reviews />, [], "/reviews?share=unavailable");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+});
+
+describe("Reviews page while the library is loading or unreachable", () => {
+  it("offers a retry instead of claiming there are no takes", async () => {
+    renderWithProviders(
+      <Reviews />,
+      [{ request: { query: DASHBOARD }, error: new Error("offline") }],
+      "/reviews",
+    );
+    expect(screen.queryByText("No takes")).not.toBeInTheDocument();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("The data could not be loaded.");
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.queryByText("No takes")).not.toBeInTheDocument();
   });
 });

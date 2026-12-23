@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { ListMusic, Plus } from "lucide-react";
 import { DASHBOARD } from "@/graphql/reviews";
 import { Button } from "@/components/ui/button";
-import { EmptyState, MachineSection } from "@/components/shared";
+import { EmptyState, ErrorState, ListSkeleton, MachineSection } from "@/components/shared";
 import ReviewsTable from "@/components/reviews/ReviewsTable";
 import { MACHINES, MACHINE_TYPES } from "@/lib/machines";
 import { shareProblem, takeSharedImage } from "@/lib/shareTarget";
@@ -25,7 +25,7 @@ export default function Reviews() {
   const [params, setParams] = useSearchParams();
   const shareParam = params.get("share");
   const handledShare = useRef<string | null>(null);
-  const { data } = useQuery(DASHBOARD);
+  const { data, loading, error, refetch } = useQuery(DASHBOARD);
 
   // Opened from the Android Share menu (see public/sw.js): attach the shared photo to
   // "Log a take". The parameter is removed so reloading does not repeat it.
@@ -79,7 +79,11 @@ export default function Reviews() {
           {t("add")}
         </Button>
       </div>
-      {total === 0 ? (
+      {error && !data ? (
+        <ErrorState onRetry={() => void refetch()} />
+      ) : loading && !data ? (
+        <ListSkeleton rows={3} />
+      ) : total === 0 ? (
         <EmptyState
           icon={ListMusic}
           title={t("table.empty")}

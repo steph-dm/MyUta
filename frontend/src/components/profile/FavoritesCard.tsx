@@ -5,7 +5,7 @@ import { Heart, ListMusic } from "lucide-react";
 import { FAVORITES } from "@/graphql/library";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { FavoriteButton, ListSkeleton, PlayButton } from "@/components/shared";
+import { ErrorState, FavoriteButton, ListSkeleton, PlayButton } from "@/components/shared";
 import { usePlayer } from "@/contexts/PlayerContext";
 import { useFavorite } from "@/hooks/useFavorite";
 import { videoId } from "@/lib/youtube";
@@ -13,7 +13,7 @@ import { videoId } from "@/lib/youtube";
 /** Favourite songs and artists; "Play favourites" plays all songs with a link in order. */
 export default function FavoritesCard() {
   const { t } = useTranslation("profile");
-  const { data, loading } = useQuery(FAVORITES);
+  const { data, loading, error, refetch } = useQuery(FAVORITES);
   const favorite = useFavorite();
   const player = usePlayer();
   const songs = data?.myFavoriteSongs ?? [];
@@ -28,7 +28,9 @@ export default function FavoritesCard() {
             <Heart className="h-4 w-4 text-[var(--k-danger-light)]" aria-hidden="true" />{" "}
             {t("favorites.title")}
           </CardTitle>
-          <CardDescription>{t("favorites.songs", { count: songs.length })}</CardDescription>
+          {data && (
+            <CardDescription>{t("favorites.songs", { count: songs.length })}</CardDescription>
+          )}
         </div>
         {playable.length > 0 && (
           <Button
@@ -51,7 +53,9 @@ export default function FavoritesCard() {
         )}
       </CardHeader>
       <CardContent className="space-y-4">
-        {loading && !data ? (
+        {error && !data ? (
+          <ErrorState onRetry={() => void refetch()} />
+        ) : loading && !data ? (
           <ListSkeleton rows={3} />
         ) : songs.length === 0 && artists.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("favorites.none")}</p>
