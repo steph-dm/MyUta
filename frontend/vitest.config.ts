@@ -12,6 +12,8 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     globals: true,
     css: false,
+    // Rendering a large form takes 0.5 s alone, and ten times as long on a busy machine.
+    testTimeout: 20_000,
     include: ["src/**/*.test.{ts,tsx}"],
   },
 });

@@ -1,7 +1,7 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { MockedResponse } from "@apollo/client/testing";
-import { REVIEWS } from "@/graphql/reviews";
+import { DELETE_REVIEWS, REVIEWS } from "@/graphql/reviews";
 import { renderWithProviders } from "@/test/utils";
 import ReviewsTable from "./ReviewsTable";
 
@@ -75,6 +75,26 @@ describe("ReviewsTable", () => {
     expect(screen.getByRole("button", { name: "Delete selected (1)" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("checkbox", { name: "Select all takes on this page" }));
     expect(screen.getByRole("button", { name: "Delete selected (2)" })).toBeInTheDocument();
+  });
+
+  it("says in the question when a delete failed, and keeps the selection", async () => {
+    renderWithProviders(<ReviewsTable filter={{ machineType: "DAM" }} caption="DAM takes" />, [
+      mock,
+      {
+        request: { query: DELETE_REVIEWS, variables: { ids: ["r1"] } },
+        error: new Error("offline"),
+      },
+    ]);
+    fireEvent.click(await screen.findByRole("checkbox", { name: /アイドル/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete selected (1)" }));
+    const question = await screen.findByRole("alertdialog");
+    fireEvent.click(within(question).getByRole("button", { name: "Delete" }));
+    expect(await within(question).findByRole("alert")).toHaveTextContent(
+      "No connection to the server.",
+    );
+    fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(question).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Delete selected (1)" })).toBeInTheDocument();
   });
 
   it("keeps the current rows while the next page loads, then swaps them", async () => {

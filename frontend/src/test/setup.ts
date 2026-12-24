@@ -35,6 +35,12 @@ beforeAll(async () => {
   await i18n.loadNamespaces([...NAMESPACES]);
 });
 
+beforeAll(async () => {
+  if (!browser) return;
+  const { configure } = await import("@testing-library/react");
+  configure({ asyncUtilTimeout: 4_000 }); // the default of 1 s is too short on a busy machine
+});
+
 afterEach(async () => {
   if (!browser) return;
   const { cleanup } = await import("@testing-library/react");

@@ -484,6 +484,8 @@ describe("One page load, one account", () => {
     await ready();
     expect(info).toHaveBeenCalledTimes(1);
     expect(info.mock.calls[0]![0]).toContain("signed in as 太郎");
+    // the only notice that unsaved input is gone: twice as long as other messages
+    expect(info.mock.calls[0]![1]).toMatchObject({ duration: 10_000 });
     expect(sessionStorage.getItem("myuta-switched")).toBeNull();
   });
 
