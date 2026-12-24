@@ -90,6 +90,14 @@
     "statistics": "Statistics",
     "favorites": "Favourites",
     "someData": "some of the data",
+    "failed": {
+      "favorite": "Favourite not changed. {{reason}}",
+      "language": "Language not saved to your profile. {{reason}}",
+      "export": "Export failed. {{reason}}",
+      "import": "Import failed. {{reason}}",
+      "confirmation": "Confirmation e-mail not sent. {{reason}}",
+      "signOutEverywhere": "Signing out everywhere failed. {{reason}}"
+    },
     "unexpected": "An unexpected error occurred.",
     "notFoundTitle": "Page not found",
     "notFoundDesc": "This page does not exist or has moved.",

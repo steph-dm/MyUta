@@ -19,7 +19,7 @@ import { pageLeft } from "@/lib/accountPage";
 import { isAccountChanged, noteChange, requestHeaders, sessionEvents } from "@/lib/apollo";
 import { trackEvent } from "@/lib/analytics";
 import { downloadBlob, filenameFromDisposition } from "@/lib/download";
-import { errorMessage, UploadError } from "@/lib/errors";
+import { failedMessage, UploadError } from "@/lib/errors";
 import { useServerInfo } from "@/hooks/useServerInfo";
 import { uploadMutation } from "@/lib/upload";
 
@@ -74,7 +74,7 @@ export default function DataCard() {
       );
       trackEvent({ name: "export_data" });
     } catch (e) {
-      toast.error(errorMessage(e, t));
+      toast.error(failedMessage("export", e, t));
     } finally {
       setBusy(null);
     }
@@ -98,7 +98,7 @@ export default function DataCard() {
         (err: unknown) => console.warn("refresh_after_import_failed", { error: String(err) }),
       );
     } catch (err) {
-      toast.error(errorMessage(err, t));
+      toast.error(failedMessage("import", err, t));
     } finally {
       setBusy(null);
     }

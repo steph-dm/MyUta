@@ -24,7 +24,7 @@ import ThemeSelector from "@/components/shared/ThemeSelector";
 import { useAuth } from "@/contexts/AuthContext";
 import { useServerInfo } from "@/hooks/useServerInfo";
 import { trackEvent } from "@/lib/analytics";
-import { errorMessage, fieldErrors } from "@/lib/errors";
+import { errorMessage, failedMessage, fieldErrors } from "@/lib/errors";
 
 function FormError({ message }: { message?: string }) {
   if (!message) return null;
@@ -185,7 +185,7 @@ export function EmailCard({
               onClick={() =>
                 resend()
                   .then(() => toast.success(t("email.resent")))
-                  .catch((e) => toast.error(errorMessage(e, t)))
+                  .catch((e) => toast.error(failedMessage("confirmation", e, t)))
               }
             >
               {t("email.resend")}
@@ -385,7 +385,7 @@ export function SessionsCard() {
             try {
               await run();
             } catch (err) {
-              toast.error(errorMessage(err, t));
+              toast.error(failedMessage("signOutEverywhere", err, t));
               return;
             }
             trackEvent({ name: "logout_everywhere" });

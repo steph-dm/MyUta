@@ -6,7 +6,7 @@ import { UPDATE_PROFILE } from "@/graphql/account";
 import { useAuth } from "@/contexts/AuthContext";
 import { currentLanguage, type AppLanguage } from "@/i18n";
 import { trackEvent } from "@/lib/analytics";
-import { errorMessage } from "@/lib/errors";
+import { failedMessage } from "@/lib/errors";
 
 /**
  * Single source of truth for switching UI language.
@@ -28,7 +28,7 @@ export function useLanguageSwitch() {
       if (user) {
         void updateProfile({ variables: { input: { language: lng } } }).catch((err: unknown) => {
           console.warn("language_profile_persist_failed", { lng, error: String(err) });
-          toast.error(errorMessage(err, i18n.t));
+          toast.error(failedMessage("language", err, i18n.t));
         });
       }
     },

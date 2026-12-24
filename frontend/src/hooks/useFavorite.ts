@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { SET_ARTIST_FAVORITE, SET_SONG_FAVORITE } from "@/graphql/library";
 import type { SetArtistFavoriteMutation, SetSongFavoriteMutation } from "@/gql/graphql";
 import { trackEvent } from "@/lib/analytics";
-import { errorMessage } from "@/lib/errors";
+import { failedMessage } from "@/lib/errors";
 
 /**
  * Sets a favourite to an explicit value (idempotent on the server). The UI
@@ -22,7 +22,7 @@ export function useFavorite() {
       optimisticResponse: {
         setSongFavorite: { __typename: "Song", id, isFavorite: favorite },
       } as SetSongFavoriteMutation,
-    }).catch((e) => toast.error(errorMessage(e, t)));
+    }).catch((e) => toast.error(failedMessage("favorite", e, t)));
   };
   const artist = (id: string, favorite: boolean) => {
     trackEvent({ name: "toggle_favorite", data: { type: "artist" } });
@@ -31,7 +31,7 @@ export function useFavorite() {
       optimisticResponse: {
         setArtistFavorite: { __typename: "Artist", id, isFavorite: favorite },
       } as SetArtistFavoriteMutation,
-    }).catch((e) => toast.error(errorMessage(e, t)));
+    }).catch((e) => toast.error(failedMessage("favorite", e, t)));
   };
   return { song, artist };
 }

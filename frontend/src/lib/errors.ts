@@ -66,6 +66,18 @@ export function errorMessage(err: unknown, t: TFunction): string {
   return t("common:errors.generic");
 }
 
+/**
+ * For short messages: they can appear some time after the action, on another page, so they
+ * say what failed as well as why.
+ */
+export function failedMessage(
+  what: "favorite" | "language" | "export" | "import" | "confirmation" | "signOutEverywhere",
+  err: unknown,
+  t: TFunction,
+): string {
+  return t(`common:errors.failed.${what}`, { reason: errorMessage(err, t) });
+}
+
 /** Field-level messages, keyed by extensions.field (for showing next to inputs). */
 export function fieldErrors(err: unknown, t: TFunction): Record<string, string> {
   const out: Record<string, string> = {};

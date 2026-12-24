@@ -90,6 +90,14 @@
     "statistics": "統計",
     "favorites": "お気に入り",
     "someData": "一部のデータ",
+    "failed": {
+      "favorite": "お気に入りを変更できませんでした。{{reason}}",
+      "language": "言語をプロフィールに保存できませんでした。{{reason}}",
+      "export": "エクスポートできませんでした。{{reason}}",
+      "import": "インポートできませんでした。{{reason}}",
+      "confirmation": "確認メールを送信できませんでした。{{reason}}",
+      "signOutEverywhere": "すべての端末からサインアウトできませんでした。{{reason}}"
+    },
     "unexpected": "予期しないエラーが発生しました。",
     "notFoundTitle": "ページが見つかりません",
     "notFoundDesc": "お探しのページは存在しないか、移動されました。",
