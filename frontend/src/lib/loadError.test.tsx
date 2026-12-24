@@ -146,6 +146,16 @@ describe("a failed load", () => {
     expect(said).toHaveLength(1);
   });
 
+  it("stays news when the same list has loaded with another filter", async () => {
+    answers.mockImplementation(serverError);
+    await load(REVIEWS);
+    await pass(100);
+    answers.mockImplementation(() => json(takes));
+    await client.query({ query: REVIEWS, variables: { limit: 5 }, fetchPolicy: "network-only" });
+    await pass(400);
+    expect(said).toEqual(["Could not update: Takes. What you see may be out of date."]);
+  });
+
   it("tells visitors who are not signed in that the server is the problem", async () => {
     setSignedInCheck(() => false);
     answers.mockImplementation(serverError);

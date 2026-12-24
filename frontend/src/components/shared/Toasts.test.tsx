@@ -113,6 +113,16 @@ describe("short messages", () => {
     expect(visible()).toEqual(["Take updated"]);
   });
 
+  it("keep their order behind a dialog, and a confirmation makes room there too", async () => {
+    await open("dialog");
+    await say("success", "Take updated");
+    await say("error", "Could not update");
+    await open(null);
+    expect(visible()).toEqual(["Take updated"]);
+    await pass(2_500);
+    expect(visible()).toEqual(["Could not update"]);
+  });
+
   it("do not repeat an old confirmation", async () => {
     await say("success", "Take saved");
     await open("dialog");
