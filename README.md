@@ -5,10 +5,12 @@
 
 Karaoke score tracker for DAM, JOYSOUND and K-STAGE. Log every take with its score, key and
 score breakdown, tag what went wrong (pitch, rhythm, chorus…), set goals and watch your
-progress per song and machine. English and Japanese.
+progress per song and machine. English and Japanese, light and dark.
+
+**[Open MyUta](https://myuta.up.railway.app/)** · **[Try the demo](https://myuta.up.railway.app/demo)** (no account needed)
 
 <p align="center">
-  <img src="frontend/public/preview-dashboard.png" alt="Dashboard" width="720" />
+  <img src="frontend/public/preview-dashboard.png" alt="Dashboard with takes, averages per machine and recent scores" width="820" />
 </p>
 
 ## What it does
