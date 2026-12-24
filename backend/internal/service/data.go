@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -154,130 +153,9 @@ func (s *DataService) Export(ctx context.Context, format string) (*ExportFile, e
 		}
 		body, err := json.MarshalIndent(doc, "", "  ")
 		return &ExportFile{Filename: base + ".json", ContentType: "application/json; charset=utf-8", Body: body}, err
-	case "bridge":
-		body, err := buildBridgeExport(data, now)
-		return &ExportFile{Filename: base + ".bridge.json", ContentType: "application/json; charset=utf-8", Body: body}, err
 	default:
-		return nil, apperror.BadInput(apperror.ReasonInvalidImport, "format", "Format must be json, csv or bridge")
+		return nil, apperror.BadInput(apperror.ReasonInvalidImport, "format", "Format must be json or csv")
 	}
-}
-
-type bridgeConflictKeys struct {
-	Kanji   []string `json:"kanji"`
-	Lexemes []string `json:"lexemes"`
-	Songs   []string `json:"songs"`
-}
-
-type bridgeSong struct {
-	Key             string               `json:"key"`
-	Artist          string               `json:"artist"`
-	Title           string               `json:"title"`
-	YouTubeID       *string              `json:"youtubeId,omitempty"`
-	Machines        []domain.MachineType `json:"machines,omitempty"`
-	BestScore       *float64             `json:"bestScore,omitempty"`
-	LastPerformedOn *string              `json:"lastPerformedOn,omitempty"`
-}
-
-type bridgeEntities struct {
-	Songs []bridgeSong `json:"songs"`
-}
-
-type bridgeEnvelope struct {
-	Schema       string             `json:"schema"`
-	ExportedAt   string             `json:"exportedAt"`
-	SourceApp    string             `json:"sourceApp"`
-	Entities     bridgeEntities     `json:"entities"`
-	ConflictKeys bridgeConflictKeys `json:"conflictKeys"`
-}
-
-// buildBridgeExport emits a privacy-preserving koe-portfolio.bridge.v1 envelope
-// with canonical song keys and optional 11-char YouTube IDs only.
-func buildBridgeExport(data *storage.ExportData, now time.Time) ([]byte, error) {
-	byKey := map[string]*bridgeSong{}
-	machineSets := map[string]map[domain.MachineType]bool{}
-
-	touchSong := func(artistRaw, titleRaw string, yt *string) *bridgeSong {
-		// Strip '|' from bridge identity fields so canonical song keys remain unambiguous.
-		artistClean := domain.CleanText(strings.ReplaceAll(artistRaw, "|", " "))
-		titleClean := domain.CleanText(strings.ReplaceAll(titleRaw, "|", " "))
-		artistKey := domain.NormalizeKey(artistClean)
-		titleKey := domain.NormalizeKey(titleClean)
-		if artistKey == "" || titleKey == "" {
-			return nil
-		}
-		key := "song:" + artistKey + "|" + titleKey
-		s, ok := byKey[key]
-		if !ok {
-			s = &bridgeSong{
-				Key:    key,
-				Artist: artistClean,
-				Title:  titleClean,
-			}
-			byKey[key] = s
-			machineSets[key] = map[domain.MachineType]bool{}
-		}
-		if s.YouTubeID == nil && yt != nil {
-			if id := validator.VideoID(*yt); len(id) == 11 {
-				s.YouTubeID = &id
-			}
-		}
-		return s
-	}
-
-	for _, r := range data.Reviews {
-		s := touchSong(r.ArtistName, r.SongTitle, r.YouTubeURL)
-		if s == nil {
-			continue
-		}
-		if r.Review != nil {
-			if r.Review.MachineType.IsValid() {
-				machineSets[s.Key][r.Review.MachineType] = true
-			}
-			if s.BestScore == nil || r.Review.Score > *s.BestScore {
-				sc := r.Review.Score
-				s.BestScore = &sc
-			}
-			day := scalar.FormatDate(r.Review.PerformedOn)
-			if s.LastPerformedOn == nil || day > *s.LastPerformedOn {
-				s.LastPerformedOn = &day
-			}
-		}
-	}
-	for _, item := range data.Library {
-		touchSong(item.ArtistName, item.SongTitle, item.YouTubeURL)
-	}
-	for _, item := range data.FavoriteSongs {
-		touchSong(item.ArtistName, item.SongTitle, item.YouTubeURL)
-	}
-
-	songs := make([]bridgeSong, 0, len(byKey))
-	for k, s := range byKey {
-		if set := machineSets[k]; len(set) > 0 {
-			machines := make([]domain.MachineType, 0, len(set))
-			for m := range set {
-				machines = append(machines, m)
-			}
-			slices.Sort(machines)
-			s.Machines = machines
-		}
-		songs = append(songs, *s)
-	}
-	slices.SortFunc(songs, func(a, b bridgeSong) int {
-		return strings.Compare(a.Key, b.Key)
-	})
-
-	env := bridgeEnvelope{
-		Schema:     "koe-portfolio.bridge.v1",
-		ExportedAt: now.UTC().Format(time.RFC3339),
-		SourceApp:  "myuta",
-		Entities:   bridgeEntities{Songs: songs},
-		ConflictKeys: bridgeConflictKeys{
-			Kanji:   []string{"key", "lastAt", "reps"},
-			Lexemes: []string{"key", "lastReviewedAt", "statusRank"},
-			Songs:   []string{"key", "sourceApp"},
-		},
-	}
-	return json.MarshalIndent(env, "", "  ")
 }
 
 var csvFormulaRe = regexp.MustCompile("^(?:[\t\r\n]|[ \t\r\n\f\v\u3000]*[=+\\-@\uFF1D\uFF0B\uFF0D\uFF20])")

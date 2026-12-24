@@ -60,8 +60,7 @@
   "data": {
     "title": "データ",
     "export": "エクスポート",
-    "exportDesc": "JSON にはライブラリ・採点・お気に入り・目標、CSV には採点のみが含まれます。Bridge はアカウント情報を含まない曲メタデータ（koe-portfolio.bridge.v1）を出力します。",
-    "bridge": "BRIDGE",
+    "exportDesc": "JSON にはライブラリ・採点・お気に入り・目標、CSV には採点のみが含まれます。",
     "import": "インポート",
     "importDesc": "マイウタのエクスポート（JSON・CSV）から採点を追加します。既にある採点はスキップされます。",
     "importing": "インポート中…",

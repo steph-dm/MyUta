@@ -30,10 +30,10 @@ export default function DataCard() {
   const client = useApolloClient();
   const { maxUploadBytes } = useServerInfo();
   const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState<"json" | "csv" | "bridge" | "import" | null>(null);
+  const [busy, setBusy] = useState<"json" | "csv" | "import" | null>(null);
   const [result, setResult] = useState<Result | null>(null);
 
-  const exportAs = async (format: "json" | "csv" | "bridge") => {
+  const exportAs = async (format: "json" | "csv") => {
     setBusy(format);
     try {
       let res: Response;
@@ -66,10 +66,7 @@ export default function DataCard() {
       if (pageLeft()) return; // this account has just been signed out
       downloadBlob(
         body,
-        filenameFromDisposition(
-          res.headers.get("Content-Disposition"),
-          format === "bridge" ? "myuta-export.bridge.json" : `myuta-export.${format}`,
-        ),
+        filenameFromDisposition(res.headers.get("Content-Disposition"), `myuta-export.${format}`),
       );
       trackEvent({ name: "export_data" });
     } catch (e) {
@@ -118,7 +115,7 @@ export default function DataCard() {
             <p className="text-xs text-muted-foreground">{t("data.exportDesc")}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {(["json", "csv", "bridge"] as const).map((f) => (
+            {(["json", "csv"] as const).map((f) => (
               <Button
                 key={f}
                 variant="outline"
@@ -128,7 +125,7 @@ export default function DataCard() {
                 onClick={() => void exportAs(f)}
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                {f === "bridge" ? t("data.bridge") : f.toUpperCase()}
+                {f.toUpperCase()}
               </Button>
             ))}
           </div>
