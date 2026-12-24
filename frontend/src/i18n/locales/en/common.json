@@ -163,7 +163,7 @@
     "expiredTitle": "Your session has ended",
     "expiredDesc": "Sign in again to continue. What you typed on this page is kept.",
     "unavailable": "The server cannot be reached right now. Your data is safe; please retry in a moment.",
-    "switched": "This browser is now signed in as {{name}}. Anything not saved on the previous page was discarded.",
+    "switched": "This browser is now signed in as {{name}}. Unsaved input was discarded.",
     "reload": "This page has to be loaded again.",
     "load": "Load page"
   },
