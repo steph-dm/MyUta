@@ -115,6 +115,10 @@ function showLeftPage(path: string) {
   window.addEventListener("pageshow", (e) => {
     if (e.persisted) window.location.reload();
   });
+  // The same when somebody signs in again in another tab: /login leads to the open account.
+  window.addEventListener("storage", (e) => {
+    if (signedOut && isAccountMarker(e.key) && accountMarker()) window.location.replace(path);
+  });
 }
 
 export const currentPath = () => window.location.pathname + window.location.search;

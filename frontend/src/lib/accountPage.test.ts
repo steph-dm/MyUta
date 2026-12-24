@@ -77,6 +77,24 @@ describe("leaving a page of the previous account", () => {
       expect(reload).toHaveBeenCalled();
     });
 
+    it("goes on when somebody signs in again in another tab, not when storage is cleared", async () => {
+      const { leavePage } = await setup();
+      leavePage("/login");
+      vi.advanceTimersByTime(1_000);
+      const marker = (value: string | null, key: string | null = "myuta-account") => {
+        if (value === null) localStorage.removeItem("myuta-account");
+        else localStorage.setItem("myuta-account", value);
+        window.dispatchEvent(new StorageEvent("storage", { key }));
+      };
+      replace.mockClear();
+      marker(""); // another tab was told about the same sign-out
+      marker(null, null);
+      expect(replace).not.toHaveBeenCalled();
+      marker("u2");
+      expect(replace).toHaveBeenCalledWith("/login");
+      localStorage.clear();
+    });
+
     it("removes the old page even if taking the app down fails", async () => {
       const { leavePage, onLeavePage } = await setup();
       const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
