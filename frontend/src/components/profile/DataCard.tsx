@@ -1,7 +1,6 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { useApolloClient } from "@apollo/client";
 import { useTranslation } from "react-i18next";
-import { toast } from "@/lib/toast";
 import { Database, Download, Upload } from "lucide-react";
 import { IMPORT_DATA } from "@/graphql/account";
 import { REVIEW_LISTS } from "@/graphql/reviews";
@@ -19,7 +18,7 @@ import { pageLeft } from "@/lib/accountPage";
 import { isAccountChanged, noteChange, requestHeaders, sessionEvents } from "@/lib/apollo";
 import { trackEvent } from "@/lib/analytics";
 import { downloadBlob, filenameFromDisposition } from "@/lib/download";
-import { failedMessage, UploadError } from "@/lib/errors";
+import { tellFailure, UploadError } from "@/lib/errors";
 import { useServerInfo } from "@/hooks/useServerInfo";
 import { uploadMutation } from "@/lib/upload";
 
@@ -74,7 +73,7 @@ export default function DataCard() {
       );
       trackEvent({ name: "export_data" });
     } catch (e) {
-      toast.error(failedMessage("export", e, t));
+      tellFailure("export", e, t);
     } finally {
       setBusy(null);
     }
@@ -98,7 +97,7 @@ export default function DataCard() {
         (err: unknown) => console.warn("refresh_after_import_failed", { error: String(err) }),
       );
     } catch (err) {
-      toast.error(failedMessage("import", err, t));
+      tellFailure("import", err, t);
     } finally {
       setBusy(null);
     }

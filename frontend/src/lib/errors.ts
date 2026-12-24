@@ -1,6 +1,7 @@
 import { ApolloError } from "@apollo/client";
 import type { GraphQLFormattedError } from "graphql";
 import type { TFunction } from "i18next";
+import { toast } from "./toast";
 
 /** One error as sent by the API (extensions.code / reason / field). */
 export interface ApiError {
@@ -67,15 +68,17 @@ export function errorMessage(err: unknown, t: TFunction): string {
 }
 
 /**
- * For short messages: they can appear some time after the action, on another page, so they
- * say what failed as well as why.
+ * For a change without a form of its own. The message can appear some time later, on another
+ * page, so it says what failed as well as why; a second failure replaces the first.
  */
-export function failedMessage(
+export function tellFailure(
   what: "favorite" | "language" | "export" | "import" | "confirmation" | "signOutEverywhere",
   err: unknown,
   t: TFunction,
-): string {
-  return t(`common:errors.failed.${what}`, { reason: errorMessage(err, t) });
+) {
+  // An expired session opens the sign-in dialog; when the message appears, that is done.
+  const reason = errorCode(err) === "UNAUTHENTICATED" ? "" : errorMessage(err, t);
+  toast.error(t(`common:errors.failed.${what}`, { reason }).trim(), { key: what });
 }
 
 /** Field-level messages, keyed by extensions.field (for showing next to inputs). */

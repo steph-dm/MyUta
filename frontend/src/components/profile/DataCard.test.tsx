@@ -1,7 +1,9 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { noteChange } from "@/lib/apollo";
 import { downloadBlob } from "@/lib/download";
 import { toast } from "@/lib/toast";
+import { uploadMutation } from "@/lib/upload";
 import { renderWithProviders } from "@/test/utils";
 import DataCard from "./DataCard";
 
@@ -9,6 +11,11 @@ const page = vi.hoisted(() => ({ left: false }));
 vi.mock("@/lib/accountPage", async (orig) => ({
   ...(await orig<typeof import("@/lib/accountPage")>()),
   pageLeft: () => page.left,
+}));
+vi.mock("@/lib/upload", () => ({ uploadMutation: vi.fn() }));
+vi.mock("@/lib/apollo", async (orig) => ({
+  ...(await orig<typeof import("@/lib/apollo")>()),
+  noteChange: vi.fn(),
 }));
 vi.mock("@/lib/download", async (orig) => ({
   ...(await orig<typeof import("@/lib/download")>()),
@@ -53,8 +60,31 @@ describe("exporting the data", () => {
     const error = vi.spyOn(toast, "error").mockReturnValue();
     const finish = await startExport();
     await finish(new Response("", { status: 503 }));
-    expect(error.mock.calls).toEqual([
-      ["Export failed. The service is temporarily unavailable. Please retry."],
+    expect(error.mock.calls.map(([text]) => text)).toEqual([
+      "Export failed. The service is temporarily unavailable. Please retry.",
     ]);
+  });
+});
+
+describe("importing data", () => {
+  it("counts as a change, so that a list which cannot be refreshed is always told", async () => {
+    vi.mocked(uploadMutation).mockResolvedValue({
+      importData: {
+        reviewsImported: 2,
+        reviewsDuplicate: 0,
+        reviewsSkipped: 0,
+        favoritesImported: 0,
+        goalsImported: 0,
+        errors: [],
+      },
+    });
+    renderWithProviders(<DataCard />);
+    await screen.findByRole("button", { name: "Import" });
+    expect(noteChange).not.toHaveBeenCalled();
+    fireEvent.change(document.querySelector('input[type="file"]')!, {
+      target: { files: [new File(["{}"], "export.json", { type: "application/json" })] },
+    });
+    expect(await screen.findByRole("dialog")).toHaveTextContent("2 takes imported");
+    expect(noteChange).toHaveBeenCalledTimes(1);
   });
 });

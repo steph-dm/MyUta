@@ -1,12 +1,11 @@
 import { useCallback } from "react";
 import { useMutation } from "@apollo/client";
 import { useTranslation } from "react-i18next";
-import { toast } from "@/lib/toast";
 import { UPDATE_PROFILE } from "@/graphql/account";
 import { useAuth } from "@/contexts/AuthContext";
 import { currentLanguage, type AppLanguage } from "@/i18n";
 import { trackEvent } from "@/lib/analytics";
-import { failedMessage } from "@/lib/errors";
+import { tellFailure } from "@/lib/errors";
 
 /**
  * Single source of truth for switching UI language.
@@ -15,7 +14,9 @@ import { failedMessage } from "@/lib/errors";
 export function useLanguageSwitch() {
   const { i18n } = useTranslation();
   const { user } = useAuth();
-  const [updateProfile] = useMutation(UPDATE_PROFILE);
+  // The page already shows the choice. An answer in the cache would apply the profile language
+  // again (see AuthContext) and undo a second switch made in the meantime.
+  const [updateProfile] = useMutation(UPDATE_PROFILE, { fetchPolicy: "no-cache" });
   const current: AppLanguage = currentLanguage();
 
   const setLanguage = useCallback(
@@ -28,7 +29,7 @@ export function useLanguageSwitch() {
       if (user) {
         void updateProfile({ variables: { input: { language: lng } } }).catch((err: unknown) => {
           console.warn("language_profile_persist_failed", { lng, error: String(err) });
-          toast.error(failedMessage("language", err, i18n.t));
+          tellFailure("language", err, i18n.t);
         });
       }
     },
