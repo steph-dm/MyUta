@@ -5,7 +5,7 @@
 - Optional Google sign-in, explicit account linking and session-bound verification. See [setup](docs/GOOGLE_SIGN_IN.md).
 - Added Goose 006 and 007, retry-safe recording, repeat entry, explicit photo transfer and more complete JSON and CSV restoration.
 - Logging out waits for the server: if it fails, the app says that you are still signed in. A tab that still shows another account can no longer read or change data (optional `X-MyUta-User` request header, no migration).
-- The theme follows the system until somebody chooses Light or Dark in Profile. Short messages sit at the bottom, above the player, or inside the open dialog; a failed load shows one card.
+- The theme follows the system until somebody chooses Light or Dark in Profile. Short messages sit at the bottom, above the player, or inside the open dialog; they never block a control and wait while a dialog or the phone menu is open. A failed load shows one card, or a message that names what is out of date.
 - Updated machine summaries, localized previews, mobile controls and Windows validation scripts. See [verification](docs/RELEASE_VERIFICATION.md).
 
 Rewrite following the full review (`docs/REVIEW_CHECKLIST.md` lists every item and its status).
