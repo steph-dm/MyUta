@@ -4,7 +4,7 @@ import type { CodegenConfig } from "@graphql-codegen/cli";
 // Run `npm run codegen` after changing backend/schema.graphql or any document.
 const config: CodegenConfig = {
   schema: "../backend/schema.graphql",
-  documents: ["src/**/*.{ts,tsx}", "!src/gql/**/*"],
+  documents: ["src/**/*.{ts,tsx}", "!src/**/*.test.{ts,tsx}", "!src/gql/**/*"],
   ignoreNoDocuments: false,
   generates: {
     "src/gql/": {
