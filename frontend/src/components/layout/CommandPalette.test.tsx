@@ -160,6 +160,7 @@ describe("CommandPalette", () => {
     await waitFor(() => expect(screen.getByText(/Switch language/)).toBeInTheDocument());
     await user.click(screen.getByText(/Switch language/));
     await waitFor(() => expect(updatedLang).toBe("ja"));
+    await waitFor(() => expect(document.documentElement.lang).toBe("ja"));
   });
 
   it("renders searching and empty status outside the listbox when nothing matches", async () => {

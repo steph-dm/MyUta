@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "@/lib/toast";
 import { LOGOUT, ME } from "@/graphql/account";
 import type { UserFieldsFragment } from "@/gql/graphql";
+import i18n from "@/i18n";
 import {
   accountMarker,
   currentPath,
@@ -72,7 +73,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const client = useApolloClient();
-  const { i18n, t } = useTranslation();
+  const { t } = useTranslation();
   const { data, loading, error, refetch } = useQuery(ME, {
     fetchPolicy: "network-only",
     nextFetchPolicy: "cache-first",
@@ -81,12 +82,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [sessionExpired, setSessionExpired] = useState(false);
   const user = data?.me ?? null;
 
-  // The profile language wins over the browser default once signed in.
+  // The profile language wins over the browser default once signed in. The i18n object of
+  // useTranslation is a new one after every switch, and would undo it here until it is saved.
   useEffect(() => {
     if (user?.language && !i18n.resolvedLanguage?.startsWith(user.language)) {
       void i18n.changeLanguage(user.language);
     }
-  }, [user?.language, i18n]);
+  }, [user?.language]);
 
   useEffect(
     () =>
