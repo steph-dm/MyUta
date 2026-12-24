@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { useMutation } from "@apollo/client";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { UPDATE_PROFILE } from "@/graphql/account";
 import { useAuth } from "@/contexts/AuthContext";
 import { currentLanguage, type AppLanguage } from "@/i18n";

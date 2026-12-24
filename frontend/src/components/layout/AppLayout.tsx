@@ -23,6 +23,7 @@ import FloatingPlayer from "@/components/player/FloatingPlayer";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePlayer } from "@/contexts/PlayerContext";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { OpenLayer } from "@/lib/layers";
 import { preloadRoute } from "@/router-preload";
 import { cn } from "@/lib/utils";
 import CommandPalette from "./CommandPalette";
@@ -430,11 +431,14 @@ export default function AppLayout() {
       </aside>
 
       {drawerOpen && !isLarge && (
-        <div
-          className="fixed inset-0 bg-[var(--k-scrim)] backdrop-blur-[2px] z-40"
-          aria-hidden="true"
-          onClick={closeDrawer}
-        />
+        <>
+          <OpenLayer />
+          <div
+            className="fixed inset-0 bg-[var(--k-scrim)] backdrop-blur-[2px] z-40"
+            aria-hidden="true"
+            onClick={closeDrawer}
+          />
+        </>
       )}
 
       {/* Desktop Top Command Bar (kept outside <main> so route landmarks stay clean) */}

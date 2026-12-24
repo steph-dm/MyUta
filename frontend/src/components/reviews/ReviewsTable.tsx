@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@apollo/client";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { MessageSquareText, Pencil, Share2, Trash2 } from "lucide-react";
 import { DELETE_REVIEWS, REVIEW_LISTS, REVIEWS } from "@/graphql/reviews";
 import type { ReviewFilter, ReviewWithSongFragment } from "@/gql/graphql";

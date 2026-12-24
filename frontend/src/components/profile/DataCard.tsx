@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { useApolloClient } from "@apollo/client";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Database, Download, Upload } from "lucide-react";
 import { IMPORT_DATA } from "@/graphql/account";
 import { REVIEW_LISTS } from "@/graphql/reviews";

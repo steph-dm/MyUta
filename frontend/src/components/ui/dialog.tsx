@@ -2,6 +2,7 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 
+import { OpenLayer } from "@/lib/layers";
 import { cn } from "@/lib/utils";
 import { useReturnFocus } from "./useReturnFocus";
 import { useTranslation } from "react-i18next";
@@ -63,6 +64,7 @@ const DialogContent = React.forwardRef<
           {...focus}
           {...props}
         >
+          <OpenLayer />
           <div
             className="k-beam pointer-events-none absolute inset-x-0 top-0 rounded-t-xl"
             aria-hidden="true"

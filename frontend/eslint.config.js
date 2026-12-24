@@ -23,7 +23,15 @@ export default tseslint.config(
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
       "jsx-a11y/no-autofocus": "off",
+      "no-restricted-imports": [
+        "error",
+        { paths: [{ name: "sonner", message: "Use toast from @/lib/toast: it keeps the order." }] },
+      ],
     },
+  },
+  {
+    files: ["src/lib/toast.ts", "src/components/shared/Toasts.tsx"],
+    rules: { "no-restricted-imports": "off" },
   },
   {
     files: ["scripts/**/*.mjs", "*.{js,cjs,ts}", "public/**/*.js"],

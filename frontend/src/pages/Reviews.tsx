@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useQuery } from "@apollo/client";
 import { useTranslation } from "react-i18next";
 import { ListMusic, Plus } from "lucide-react";

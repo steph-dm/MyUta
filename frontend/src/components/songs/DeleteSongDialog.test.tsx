@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DeleteArtistDialog } from "@/components/artists/ArtistDialogs";
 import { DELETE_ARTIST, DELETE_SONG } from "@/graphql/library";

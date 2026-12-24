@@ -11,7 +11,7 @@ import { ApolloProvider } from "@apollo/client/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { CHANGE_EMAIL, ME } from "@/graphql/account";
 import { createApolloClient, sessionEvents } from "@/lib/apollo";
 import { leavePage } from "@/lib/accountPage";
@@ -152,7 +152,7 @@ describe("EmailCard Google-only confirmation persistence", () => {
   });
 
   it("emits a toast when verificationSent is true for a googleOnly account", async () => {
-    const toastSpy = vi.spyOn(toast, "success").mockImplementation(() => "");
+    const toastSpy = vi.spyOn(toast, "success").mockReturnValue();
     const onMethodsChange = vi.fn();
     renderWithProviders(
       <EmailCard user={testUser} googleOnly onMethodsChange={onMethodsChange} />,
@@ -503,7 +503,7 @@ describe("One page load, one account", () => {
   });
 
   it("says whose account it is after a switch", async () => {
-    const info = vi.spyOn(toast, "info").mockImplementation(() => "");
+    const info = vi.spyOn(toast, "info").mockReturnValue();
     sessionStorage.setItem("myuta-switched", "1");
     setup();
     await ready();

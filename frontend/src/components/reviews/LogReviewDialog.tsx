@@ -9,7 +9,7 @@ import {
 } from "react";
 import { useApolloClient, useMutation } from "@apollo/client";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Camera, Loader2, Upload } from "lucide-react";
 import { EXTRACT_REVIEW, LOG_REVIEW, REVIEW_LISTS } from "@/graphql/reviews";
 import { ARTIST_OPTIONS, ARTIST_SONG_OPTIONS } from "@/graphql/library";

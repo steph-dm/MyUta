@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { useMutation } from "@apollo/client";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { DELETE_ARTIST, MERGE_ARTISTS, UPDATE_ARTIST } from "@/graphql/library";
 import { Button } from "@/components/ui/button";
 import {

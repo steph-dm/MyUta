@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation } from "@apollo/client";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { DELETE_SONG } from "@/graphql/library";
 import { REVIEW_LISTS } from "@/graphql/reviews";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";

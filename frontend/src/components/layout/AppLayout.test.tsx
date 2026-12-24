@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { DASHBOARD } from "@/graphql/reviews";
+import Toasts from "@/components/shared/Toasts";
 import { usePlayer } from "@/contexts/PlayerContext";
+import { toast } from "@/lib/toast";
 import { renderWithProviders } from "@/test/utils";
 import AppLayout from "./AppLayout";
 
@@ -150,5 +152,54 @@ describe("AppLayout and the player", () => {
     expect(screen.getByTestId("playing")).toHaveTextContent("群青");
     fireEvent.click(screen.getByRole("button", { name: "leave" }));
     await waitFor(() => expect(screen.getByTestId("playing")).toHaveTextContent("nothing"));
+  });
+});
+
+describe("a message on screen", () => {
+  const phone = (query: string) => ({ matches: false, media: query }) as MediaQueryList;
+  const box = () => document.querySelector<HTMLElement>("[data-sonner-toaster]")!;
+
+  it.each([
+    [
+      "the phone menu",
+      () => fireEvent.click(screen.getByRole("button", { name: "Open menu" })),
+      () => fireEvent.keyDown(window, { key: "Escape" }),
+    ],
+    [
+      "the command palette",
+      () => fireEvent.keyDown(window, { key: "k", ctrlKey: true }),
+      () => fireEvent.keyDown(window, { key: "k", ctrlKey: true }),
+    ],
+  ])("makes way for %s and comes back afterwards", async (_name, open, close) => {
+    const original = window.matchMedia;
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+      ...original(query),
+      ...phone(query),
+    }));
+    renderWithProviders(
+      <>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route path="/dashboard" element={<div>dashboard-body</div>} />
+          </Route>
+        </Routes>
+        <Toasts />
+      </>,
+      [dashMock],
+      "/dashboard",
+    );
+    await screen.findByText("dashboard-body");
+    act(() => toast.error("Favourite not saved"));
+    await screen.findByText("Favourite not saved");
+    expect(box().style.visibility).toBe("");
+    open();
+    // at once, not after an animation: the log-out button is underneath
+    expect(box().style.visibility).toBe("hidden");
+    await waitFor(() => expect(screen.queryByText("Favourite not saved")).not.toBeInTheDocument());
+    close();
+    await screen.findByText("Favourite not saved");
+    expect(box().style.visibility).toBe("");
+    act(() => toast.clear());
+    vi.restoreAllMocks();
   });
 });

@@ -5,7 +5,7 @@ import { ARTIST_OPTIONS, ARTIST_SONG_OPTIONS } from "@/graphql/library";
 import { LOG_REVIEW } from "@/graphql/reviews";
 import { UploadError } from "@/lib/errors";
 import { renderWithProviders } from "@/test/utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import LogReviewDialog from "./LogReviewDialog";
 
 const ocrResult = {
@@ -244,7 +244,7 @@ describe("HEIC photos", () => {
 
 describe("messages while the dialog is open", () => {
   const floating = () =>
-    [vi.spyOn(toast, "success"), vi.spyOn(toast, "error")].map((s) => s.mockReturnValue(""));
+    [vi.spyOn(toast, "success"), vi.spyOn(toast, "error")].map((s) => s.mockReturnValue());
   const preset = {
     artist: { id: "a1", name: "YOASOBI" },
     song: { id: "s1", title: "アイドル" },

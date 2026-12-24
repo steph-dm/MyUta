@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation } from "@apollo/client";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { CheckCircle2, KeyRound, LogOut, Mail, Trash2, User } from "lucide-react";
 import {
   CHANGE_EMAIL,

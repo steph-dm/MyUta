@@ -11,7 +11,7 @@ import {
 } from "react";
 import { useApolloClient, useMutation, useQuery } from "@apollo/client";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { LOGOUT, ME } from "@/graphql/account";
 import type { UserFieldsFragment } from "@/gql/graphql";
 import {
@@ -101,23 +101,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let last = 0;
     let timer = 0;
-    let failedAt = 0;
     const report = () => {
       if (loadErrorShown()) return;
-      if (document.body.hasAttribute("data-scroll-locked")) {
-        // A dialog is open: say it afterwards, unless that takes so long that it may be wrong.
-        if (Date.now() - failedAt < 10_000) timer = window.setTimeout(report, 1000);
-        return;
-      }
       if (Date.now() - last <= 10_000) return;
       last = Date.now();
       const shown = client.cache.readQuery({ query: ME })?.me;
       toast.error(i18n.t(shown ? "common:session.notUpToDate" : "common:session.unavailable"), {
-        id: "service-unavailable",
+        key: "service-unavailable",
       });
     };
     const off = sessionEvents.on("unavailable", () => {
-      failedAt = Date.now();
       window.clearTimeout(timer);
       timer = window.setTimeout(report, 300); // the page renders its own answer first
     });
