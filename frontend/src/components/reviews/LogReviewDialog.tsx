@@ -30,6 +30,7 @@ import SongFormFields, { type SongExtras } from "@/components/songs/SongFormFiel
 import { useAuth } from "@/contexts/AuthContext";
 import { useServerInfo } from "@/hooks/useServerInfo";
 import { trackEvent } from "@/lib/analytics";
+import { OWN_MESSAGE } from "@/lib/apollo";
 import { errorMessage, fieldErrors } from "@/lib/errors";
 import { downscaleImage, heicToJpeg, isHeicFile } from "@/lib/heic";
 import { MACHINE_TYPES } from "@/lib/machines";
@@ -224,10 +225,15 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
     // Match artist and song against the library separately so lookup failures never discard OCR results.
     let matchedArtist: ArtistChoice | null = null;
     let matchedSong: SongChoice | null = null;
+    let lookupFailed = false;
     try {
       const names = [r.artistName, r.artistNameAlt].filter(Boolean) as string[];
       for (const name of names) {
-        const { data } = await client.query({ query: ARTIST_OPTIONS, variables: { search: name } });
+        const { data } = await client.query({
+          query: ARTIST_OPTIONS,
+          variables: { search: name },
+          context: OWN_MESSAGE,
+        });
         if (photoGen.current !== gen) return;
         const hit = data.artists.items.find((a) => normalizeKey(a.name) === normalizeKey(name));
         if (hit) {
@@ -239,6 +245,7 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
         const { data } = await client.query({
           query: ARTIST_SONG_OPTIONS,
           variables: { id: matchedArtist.id },
+          context: OWN_MESSAGE,
         });
         if (photoGen.current !== gen) return;
         const titles = [r.songTitle, r.songTitleAlt]
@@ -256,6 +263,7 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
     } catch (lookupErr) {
       if (photoGen.current !== gen) return;
       console.warn("ocr_library_match_failed", { error: String(lookupErr) });
+      lookupFailed = true;
     }
 
     if (!selectionRef.current.artist && !selectionRef.current.song) {
@@ -283,7 +291,11 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
       ...a,
       file,
       status: "read",
-      note: r.machineType ? t("log.ocrDone") : t("log.ocrMachineUnknown"),
+      note: lookupFailed
+        ? t("log.ocrNotMatched")
+        : r.machineType
+          ? t("log.ocrDone")
+          : t("log.ocrMachineUnknown"),
     }));
   };
 

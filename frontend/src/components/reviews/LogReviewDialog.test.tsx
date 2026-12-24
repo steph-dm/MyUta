@@ -167,6 +167,9 @@ describe("LogReviewDialog screenshot import", () => {
     expect(screen.getByRole("combobox", { name: "Artist" })).toHaveTextContent("ＹＯＡＳＯＢＩ");
     expect(screen.getByRole("combobox", { name: "Song" })).toHaveTextContent("アイドル");
     expect(screen.getByRole("button", { name: "Resend to Anthropic" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Result photo" })).toHaveTextContent(
+      "Your library could not be searched",
+    );
   });
 });
 

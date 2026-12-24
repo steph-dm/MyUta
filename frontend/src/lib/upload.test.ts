@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { EXTRACT_REVIEW } from "@/graphql/reviews";
 import { sessionEvents } from "./apollo";
 import { UploadError } from "./errors";
+import { toast } from "./toast";
 import { uploadMutation } from "./upload";
 
 const sampleFile = () => new File(["x"], "shot.png", { type: "image/png" });
@@ -46,21 +47,17 @@ describe("uploadMutation session and HTTP error handling", () => {
   });
 
   it("reports HTTP 503 and a lost connection once, to the dialog that sent the file", async () => {
-    const unavailable = vi.fn();
-    const off = sessionEvents.on("unavailable", unavailable);
+    const message = vi.spyOn(toast, "error");
     const failure = () =>
       uploadMutation(EXTRACT_REVIEW, {}, "image", sampleFile()).then(
         () => expect.unreachable("should reject"),
         (e: UploadError) => e.errors[0]?.extensions?.code,
       );
-    try {
-      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("", { status: 503 }));
-      expect(await failure()).toBe("SERVICE_UNAVAILABLE");
-      vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("Failed to fetch"));
-      expect(await failure()).toBe("NETWORK_ERROR");
-      expect(unavailable).not.toHaveBeenCalled();
-    } finally {
-      off();
-    }
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("", { status: 503 }));
+    expect(await failure()).toBe("SERVICE_UNAVAILABLE");
+    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    expect(await failure()).toBe("NETWORK_ERROR");
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(message).not.toHaveBeenCalled();
   });
 });

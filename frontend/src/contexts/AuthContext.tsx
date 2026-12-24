@@ -29,7 +29,7 @@ import {
 } from "@/lib/accountPage";
 import { sessionEvents, USER_HEADER } from "@/lib/apollo";
 import { errorReason } from "@/lib/errors";
-import { loadErrorShown } from "@/lib/loadError";
+import { setSignedInCheck } from "@/lib/loadError";
 import { trackEvent } from "@/lib/analytics";
 
 export type SignOutPhase = "pending" | "failed";
@@ -96,29 +96,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [client],
   );
 
-  // A load failed. The page says so where its content is missing; a short message is only for
-  // pages that still show older data (or nothing that needed the server).
   useEffect(() => {
-    let last = 0;
-    let timer = 0;
-    const report = () => {
-      if (loadErrorShown()) return;
-      if (Date.now() - last <= 10_000) return;
-      last = Date.now();
-      const shown = client.cache.readQuery({ query: ME })?.me;
-      toast.error(i18n.t(shown ? "common:session.notUpToDate" : "common:session.unavailable"), {
-        key: "service-unavailable",
-      });
-    };
-    const off = sessionEvents.on("unavailable", () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(report, 300); // the page renders its own answer first
-    });
-    return () => {
-      off();
-      window.clearTimeout(timer);
-    };
-  }, [client, i18n]);
+    setSignedInCheck(() => !!client.cache.readQuery({ query: ME })?.me);
+  }, [client]);
 
   // --- one page load, one account (see lib/accountPage.ts) ---
 

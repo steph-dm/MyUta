@@ -1,7 +1,15 @@
-import { ApolloClient, ApolloLink, createHttpLink, from, InMemoryCache } from "@apollo/client";
+import {
+  ApolloClient,
+  ApolloLink,
+  createHttpLink,
+  from,
+  InMemoryCache,
+  type Operation,
+} from "@apollo/client";
 import { onError } from "@apollo/client/link/error";
 import { getMainDefinition } from "@apollo/client/utilities";
 import { ME } from "@/graphql/account";
+import { loadFailed, loadSucceeded } from "./loadError";
 
 export const GRAPHQL_URL = import.meta.env.VITE_GRAPHQL_URL ?? "/graphql";
 
@@ -37,13 +45,12 @@ type Listener = () => void;
  */
 export const sessionEvents = {
   expired: new Set<Listener>(),
-  unavailable: new Set<Listener>(),
   /** Another account is signed in on this browser by now. */
   switched: new Set<Listener>(),
-  emit(kind: "expired" | "unavailable" | "switched") {
+  emit(kind: "expired" | "switched") {
     this[kind].forEach((l) => l());
   },
-  on(kind: "expired" | "unavailable" | "switched", l: Listener) {
+  on(kind: "expired" | "switched", l: Listener) {
     this[kind].add(l);
     return () => {
       this[kind].delete(l);
@@ -71,7 +78,41 @@ const accountLink = new ApolloLink((operation, forward) => {
   return forward(operation);
 });
 
-const errorLink = onError(({ graphQLErrors, networkError, operation }) => {
+/** Context of a query whose failure is shown right where it was asked. */
+export const OWN_MESSAGE = { ownMessage: true };
+
+const isMutation = ({ query }: Operation) => {
+  const definition = getMainDefinition(query);
+  return definition.kind === "OperationDefinition" && definition.operation === "mutation";
+};
+const loadKey = ({ operationName, variables }: Operation) =>
+  operationName + JSON.stringify(variables);
+
+let justChanged = false;
+
+/**
+ * Call when the server has confirmed a change. Loads started before the browser does anything
+ * else are the refreshes that belong to it (refetchQueries runs in the same turn).
+ */
+export function noteChange() {
+  justChanged = true;
+  window.setTimeout(() => {
+    justChanged = false;
+  });
+}
+
+const resultLink = new ApolloLink((operation, forward) => {
+  const mutation = isMutation(operation);
+  operation.setContext({ afterChange: justChanged });
+  return forward(operation).map((result) => {
+    if (result.errors?.length) return result;
+    if (!mutation) loadSucceeded(loadKey(operation));
+    else if (!SIGN_IN_OPERATIONS.has(operation.operationName)) noteChange();
+    return result;
+  });
+});
+
+const errorLink = onError(({ graphQLErrors, operation }) => {
   if (isAccountChanged(graphQLErrors)) {
     sessionEvents.emit("switched");
     return;
@@ -80,29 +121,14 @@ const errorLink = onError(({ graphQLErrors, networkError, operation }) => {
     graphQLErrors?.some((e) => e.extensions?.code === "UNAUTHENTICATED") &&
     !AUTH_OPERATIONS.has(operation.operationName)
   ) {
-    sessionEvents.emit("expired");
+    sessionEvents.emit("expired"); // the page asks to sign in again
+    return;
   }
   // Whatever started a change (form, button, sign-out) shows its own error, and so do
-  // queries that say so in their context.
-  if (operation.getContext().ownMessage) return;
-  const definition = getMainDefinition(operation.query);
-  if (definition.kind === "OperationDefinition" && definition.operation === "mutation") return;
-  const status = (networkError as { statusCode?: number } | null)?.statusCode;
-  const isMe = operation.operationName === "Me";
-  if (
-    status === 502 ||
-    status === 503 ||
-    status === 504 ||
-    (status === 500 && isMe) ||
-    (networkError && !status) ||
-    graphQLErrors?.some(
-      (e) =>
-        e.extensions?.code === "SERVICE_UNAVAILABLE" ||
-        (isMe && e.extensions?.code === "INTERNAL_SERVER_ERROR"),
-    )
-  ) {
-    sessionEvents.emit("unavailable");
-  }
+  // queries that say so in their context. All other failures are told, whatever the status.
+  const { ownMessage, afterChange } = operation.getContext();
+  if (ownMessage || isMutation(operation)) return;
+  loadFailed({ key: loadKey(operation), operation: operation.operationName, afterChange });
 });
 
 const httpLink = createHttpLink({
@@ -113,7 +139,7 @@ const httpLink = createHttpLink({
 
 export function createApolloClient() {
   const client = new ApolloClient({
-    link: from([errorLink, accountLink, httpLink]),
+    link: from([resultLink, errorLink, accountLink, httpLink]),
     cache: new InMemoryCache({
       typePolicies: {
         // Pages are cached per (filter, sort, limit, offset); no merging needed.

@@ -16,7 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { pageLeft } from "@/lib/accountPage";
-import { isAccountChanged, requestHeaders, sessionEvents } from "@/lib/apollo";
+import { isAccountChanged, noteChange, requestHeaders, sessionEvents } from "@/lib/apollo";
 import { trackEvent } from "@/lib/analytics";
 import { downloadBlob, filenameFromDisposition } from "@/lib/download";
 import { errorMessage, UploadError } from "@/lib/errors";
@@ -92,7 +92,8 @@ export default function DataCard() {
         name: "import_data",
         data: { reviewsImported: data.importData.reviewsImported },
       });
-      // the import itself worked; a page that cannot refresh says so on its own
+      // the import itself worked; a refresh that fails is reported on its own
+      noteChange();
       await Promise.resolve(client.refetchQueries({ include: REVIEW_LISTS })).catch(
         (err: unknown) => console.warn("refresh_after_import_failed", { error: String(err) }),
       );

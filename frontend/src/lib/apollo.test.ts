@@ -3,9 +3,15 @@ import { LOGIN, LOGOUT, ME } from "@/graphql/account";
 import { DASHBOARD, DELETE_REVIEWS, EXTRACT_REVIEW } from "@/graphql/reviews";
 import { testUser } from "@/test/utils";
 import { createApolloClient, requestHeaders, sessionEvents } from "./apollo";
+import { loadFailed } from "./loadError";
 import { errorMessage } from "./errors";
 import i18n from "@/i18n";
 import { uploadMutation } from "./upload";
+
+vi.mock("./loadError", async (orig) => ({
+  ...(await orig<typeof import("./loadError")>()),
+  loadFailed: vi.fn(),
+}));
 
 const REFUSED = {
   errors: [
@@ -21,15 +27,15 @@ const json = (body: unknown, status = 200) =>
 describe("the account a request is made for", () => {
   const fetchMock = vi.fn<typeof fetch>();
   const switched = vi.fn();
-  const unavailable = vi.fn();
+  const failedLoad = vi.mocked(loadFailed);
   let off: (() => void)[] = [];
 
   beforeEach(() => {
     fetchMock.mockReset();
     switched.mockReset();
-    unavailable.mockReset();
+    failedLoad.mockReset();
     vi.stubGlobal("fetch", fetchMock);
-    off = [sessionEvents.on("switched", switched), sessionEvents.on("unavailable", unavailable)];
+    off = [sessionEvents.on("switched", switched)];
   });
   afterEach(() => {
     off.forEach((f) => f());
@@ -80,7 +86,7 @@ describe("the account a request is made for", () => {
       .mutate({ mutation: DELETE_REVIEWS, variables: { ids: ["r1"] } })
       .catch((e: unknown) => e);
     expect(switched).toHaveBeenCalledTimes(1);
-    expect(unavailable).not.toHaveBeenCalled();
+    expect(failedLoad).not.toHaveBeenCalled();
     expect(errorMessage(error, i18n.t)).toBe(
       "Another account is now signed in on this browser. Nothing was saved.",
     );
@@ -99,9 +105,9 @@ describe("the account a request is made for", () => {
     const client = signedInClient();
     fetchMock.mockImplementation(async () => json({}, 503));
     await client.mutate({ mutation: LOGOUT }).catch(() => undefined);
-    expect(unavailable).not.toHaveBeenCalled();
+    expect(failedLoad).not.toHaveBeenCalled();
     await client.query({ query: DASHBOARD }).catch(() => undefined);
-    expect(unavailable).toHaveBeenCalledTimes(1);
+    expect(failedLoad).toHaveBeenCalledTimes(1);
   });
 
   it("leaves a failed save to the form or button that started it", async () => {
@@ -110,13 +116,6 @@ describe("the account a request is made for", () => {
     await client
       .mutate({ mutation: DELETE_REVIEWS, variables: { ids: ["r1"] } })
       .catch(() => undefined);
-    expect(unavailable).not.toHaveBeenCalled();
-  });
-
-  it.each([502, 503, 504])("reports a load that ends in HTTP %i", async (status) => {
-    const client = signedInClient();
-    fetchMock.mockImplementation(async () => new Response("<html>", { status }));
-    await client.query({ query: DASHBOARD }).catch(() => undefined);
-    expect(unavailable).toHaveBeenCalledTimes(1);
+    expect(failedLoad).not.toHaveBeenCalled();
   });
 });

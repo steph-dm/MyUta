@@ -93,6 +93,7 @@
     "takePhoto": "Take photo",
     "reading": "Reading…",
     "ocrDone": "Result read. Please check the values.",
+    "ocrNotMatched": "Read. Your library could not be searched, so please check whether artist and song are really new.",
     "ocrMachineUnknown": "The machine could not be recognised; please choose it.",
     "repeat": "Save & sing again"
   },

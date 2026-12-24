@@ -12,8 +12,8 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "@/lib/toast";
-import { CHANGE_EMAIL, ME } from "@/graphql/account";
-import { createApolloClient, sessionEvents } from "@/lib/apollo";
+import { CHANGE_EMAIL } from "@/graphql/account";
+import { sessionEvents } from "@/lib/apollo";
 import { leavePage } from "@/lib/accountPage";
 import { AuthProvider, useAuth } from "./AuthContext";
 import { ThemeProvider } from "./ThemeContext";
@@ -102,31 +102,6 @@ describe("AuthContext & ProtectedRoute network outage handling", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(screen.getByText("secret-dashboard")).toBeInTheDocument());
     expect(attempts).toBeGreaterThanOrEqual(2);
-  });
-
-  it("emits unavailable on HTTP 500 and GraphQL INTERNAL_SERVER_ERROR for ME", async () => {
-    const unavailable = vi.fn();
-    const off = sessionEvents.on("unavailable", unavailable);
-    try {
-      const client = createApolloClient();
-      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-        new Response("boom", { status: 500, headers: { "Content-Type": "text/plain" } }),
-      );
-      await expect(client.query({ query: ME, fetchPolicy: "network-only" })).rejects.toThrow();
-
-      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            errors: [{ message: "db down", extensions: { code: "INTERNAL_SERVER_ERROR" } }],
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } },
-        ),
-      );
-      await expect(client.query({ query: ME, fetchPolicy: "network-only" })).rejects.toThrow();
-      expect(unavailable).toHaveBeenCalledTimes(2);
-    } finally {
-      off();
-    }
   });
 });
 

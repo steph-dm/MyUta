@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/dialog";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useLanguageSwitch } from "@/hooks/useLanguageSwitch";
+import { OWN_MESSAGE } from "@/lib/apollo";
 import { matches } from "@/lib/text";
 import { cn } from "@/lib/utils";
 
@@ -71,7 +72,7 @@ export default function CommandPalette({ open, onOpenChange, onLogTake }: Comman
   const [remote, setRemote] = useState<RemoteResults>(EMPTY_REMOTE);
   const [wasOpen, setWasOpen] = useState(open);
   // the palette says itself when the search failed
-  const search = { fetchPolicy: "network-only", context: { ownMessage: true } } as const;
+  const search = { fetchPolicy: "network-only", context: OWN_MESSAGE } as const;
   const [searchSongs] = useLazyQuery(SONGS, search);
   const [searchArtists] = useLazyQuery(ARTISTS, search);
 

@@ -24,7 +24,7 @@ import { intlLocale } from "@/i18n";
 export default function Profile() {
   const { t } = useTranslation("profile");
   const { user } = useAuth();
-  const { data: stats } = useQuery(DASHBOARD);
+  const { data: stats, error: statsError, refetch: refetchStats } = useQuery(DASHBOARD);
   const {
     data: recent,
     loading,
@@ -59,6 +59,7 @@ export default function Profile() {
         </CardContent>
       </Card>
 
+      {statsError && !s && <ErrorState onRetry={() => void refetchStats()} />}
       {s && (
         <div
           className={

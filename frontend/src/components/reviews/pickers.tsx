@@ -16,6 +16,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { OWN_MESSAGE } from "@/lib/apollo";
 import { matches, normalizeKey } from "@/lib/text";
 import { cn } from "@/lib/utils";
 
@@ -37,8 +38,6 @@ interface ComboProps<T> {
   invalid?: boolean;
   describedBy?: string;
 }
-
-const OWN_MESSAGE = { ownMessage: true }; // see lib/apollo.ts
 
 /** Not "none found": nobody could look. Adding still works; the server knows existing names. */
 function LoadFailed() {
