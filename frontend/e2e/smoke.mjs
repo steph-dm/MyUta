@@ -104,9 +104,10 @@ await step("login returns to the requested page", async () => {
 await step("dashboard stats and machine sections", async () => {
   await page.goto(B + "/dashboard", { waitUntil: "networkidle0" });
   await page.waitForFunction(() => document.body.innerText.includes("Recent takes"));
-  const t = await text();
+  // The card titles are shown in capitals, and innerText returns what is shown.
+  const t = (await text()).toLowerCase();
   for (const s of ["Takes", "Singing days", "DAM", "JOYSOUND", "K-STAGE"])
-    if (!t.includes(s)) throw new Error("missing " + s);
+    if (!t.includes(s.toLowerCase())) throw new Error("missing " + s);
   const current = await page.$eval('nav a[aria-current="page"]', (e) => e.textContent);
   if (!current.includes("Dashboard")) throw new Error("aria-current " + current);
   await page.screenshot({ path: "shots/3-dashboard.png", fullPage: true });
