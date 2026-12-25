@@ -106,7 +106,18 @@ func (m *Mailbox) Last() mail.Message {
 // Server starts the full application on a fresh database.
 func Server(t *testing.T, opts *app.Options) (*httptest.Server, *app.App) {
 	t.Helper()
-	db := MigratedDB(t)
+	return serve(t, MigratedDB(t), opts)
+}
+
+// ServerOn starts the full application on a database the test also uses itself.
+func ServerOn(t *testing.T, db *bun.DB, opts *app.Options) *httptest.Server {
+	t.Helper()
+	srv, _ := serve(t, db, opts)
+	return srv
+}
+
+func serve(t *testing.T, db *bun.DB, opts *app.Options) (*httptest.Server, *app.App) {
+	t.Helper()
 	cfg := &config.Config{
 		Environment: config.EnvTest, JWTSecret: "integration-test-secret-0123456789abcdef",
 		SessionTTL: 7 * 24 * time.Hour, FrontendURL: "http://frontend.test",

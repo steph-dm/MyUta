@@ -209,7 +209,9 @@ func (s *Store) ListSongs(ctx context.Context, userID string, f storage.SongFilt
 	q := s.db.NewSelect().Model(&songs).Where("s.user_id = ?", userID)
 	if f.Search != "" {
 		pattern := likePattern(domain.SearchKey(f.Search))
-		q = q.Where("(myuta_search_key(s.title) LIKE ? OR EXISTS (SELECT 1 FROM artists a WHERE a.id = s.artist_id AND myuta_search_key(a.name) LIKE ?))", pattern, pattern)
+		// The artists are limited to the account here too, or the names of everybody's are compared.
+		q = q.Where(`(myuta_search_key(s.title) LIKE ? OR s.artist_id IN
+			(SELECT a.id FROM artists a WHERE a.user_id = ? AND myuta_search_key(a.name) LIKE ?))`, pattern, userID, pattern)
 	}
 	if len(f.Genres) > 0 {
 		q = q.Where("s.genres && ?", pgdialect.Array(pgArray(f.Genres)))

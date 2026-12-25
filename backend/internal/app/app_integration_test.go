@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -273,6 +274,82 @@ func TestTenantIsolation(t *testing.T) {
 	}
 	if n := alice.Do(`{ reviews { totalCount } }`, nil).Number("reviews", "totalCount"); n != 1 {
 		t.Errorf("alice lost data: %v", n)
+	}
+}
+
+// Two accounts share an artist name. A search finds the own songs only, and compares the
+// names of the own library only: it must not get slower with every other account.
+func TestSongSearchStaysInTheAccount(t *testing.T) {
+	db := tu.MigratedDB(t)
+	srv := tu.ServerOn(t, db, nil)
+	alice, bob := tu.NewClient(t, srv), tu.NewClient(t, srv)
+	aliceID := register(t, alice, "alice@example.com", "alice")
+	bobID := register(t, bob, "bob@example.com", "bob")
+	add := func(c *tu.Client, title, artist string) {
+		t.Helper()
+		tu.MustOK(t, c.Do(logReview, map[string]any{"song": newSong(title, artist), "review": take("2026-11-01", 90, "DAM")}))
+	}
+	add(alice, "糸", "中島みゆき")
+	add(alice, "時代", "中島みゆき")
+	add(alice, "みゆきの歌", "Other")
+	add(alice, "Unrelated", "Nobody")
+	add(bob, "糸", "中島みゆき")
+	add(bob, "空と君のあいだに", "中島みゆき")
+	// Only for a large library does PostgreSQL look through all artists at once.
+	const ownSongs, ownArtists = 1004, 3
+	if _, err := db.Exec(`INSERT INTO songs (title, artist_id, user_id)
+		SELECT 'Filler '||i, id, user_id FROM artists, generate_series(1,1000) i WHERE name = 'Nobody' AND user_id = ?`, aliceID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO artists (name, user_id) SELECT 'みゆき '||i, ? FROM generate_series(1,3000) i`, bobID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("ANALYZE"); err != nil {
+		t.Fatal(err)
+	}
+	// the same function, counting its calls
+	if _, err := db.Exec(`CREATE SEQUENCE compared;
+		CREATE OR REPLACE FUNCTION myuta_search_key(t text) RETURNS text LANGUAGE plpgsql IMMUTABLE AS
+		$$ BEGIN PERFORM nextval('compared'); RETURN translate(myuta_key(t), 'ミユキ', 'みゆき'); END $$`); err != nil {
+		t.Fatal(err)
+	}
+
+	search := func(c *tu.Client, sort string) []string {
+		t.Helper()
+		r := tu.MustOK(t, c.Do(`query($s: SongSort){ songs(filter:{search:"ミユキ"}, sort:$s){ totalCount items { title artist { name } } } }`, map[string]any{"s": sort}))
+		var out []string
+		for _, it := range r.Get("songs", "items").([]any) {
+			m := it.(map[string]any)
+			out = append(out, m["title"].(string)+"/"+m["artist"].(map[string]any)["name"].(string))
+		}
+		if n := int(r.Number("songs", "totalCount")); n != len(out) {
+			t.Errorf("total %d, listed %d", n, len(out))
+		}
+		slices.Sort(out)
+		return out
+	}
+	for _, sort := range []string{"TITLE_ASC", "TITLE_DESC", "RECENT"} {
+		if got, want := search(alice, sort), []string{"みゆきの歌/Other", "時代/中島みゆき", "糸/中島みゆき"}; !slices.Equal(got, want) {
+			t.Errorf("alice, %s: %v, want %v", sort, got, want)
+		}
+		if got, want := search(bob, sort), []string{"空と君のあいだに/中島みゆき", "糸/中島みゆき"}; !slices.Equal(got, want) {
+			t.Errorf("bob, %s: %v, want %v", sort, got, want)
+		}
+	}
+
+	var before, after int
+	last := func(n *int) {
+		t.Helper()
+		if err := db.QueryRow("SELECT last_value FROM compared").Scan(n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	last(&before)
+	search(alice, "TITLE_ASC")
+	last(&after)
+	// once for the page and once for the count
+	if n, limit := after-before, 2*(ownSongs+ownArtists); n < 1 || n > limit {
+		t.Errorf("one search compared %d names, want at most %d", n, limit)
 	}
 }
 
