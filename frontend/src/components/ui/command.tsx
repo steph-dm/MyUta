@@ -57,24 +57,13 @@ CommandInput.displayName = CommandPrimitive.Input.displayName;
 const CommandList = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.List>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.List>
->(({ className, ...props }, ref) => {
-  const innerRef = React.useRef<HTMLDivElement>(null);
-  React.useImperativeHandle(ref, () => innerRef.current!);
-
-  return (
-    <CommandPrimitive.List
-      ref={innerRef}
-      className={cn("max-h-[300px] overflow-y-auto overflow-x-hidden", className)}
-      onWheel={(e) => {
-        const el = innerRef.current;
-        if (el) {
-          el.scrollTop += e.deltaY;
-        }
-      }}
-      {...props}
-    />
-  );
-});
+>(({ className, ...props }, ref) => (
+  <CommandPrimitive.List
+    ref={ref}
+    className={cn("max-h-[300px] overflow-y-auto overflow-x-hidden", className)}
+    {...props}
+  />
+));
 
 CommandList.displayName = CommandPrimitive.List.displayName;
 
