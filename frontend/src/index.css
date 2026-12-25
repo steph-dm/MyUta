@@ -240,6 +240,14 @@
   textarea {
     @apply transition-colors duration-150;
   }
+  /*
+   * Number fields without the little arrows. Only through them does the wheel change the number
+   * of a focused field (85.500 to 85.499) instead of scrolling the form; display: none is what
+   * stops it, appearance: none does not. The arrow keys still step.
+   */
+  input[type="number"]::-webkit-inner-spin-button {
+    display: none;
+  }
   :focus-visible {
     outline: var(--k-focus-width) solid var(--k-focus-ring);
     outline-offset: var(--k-focus-offset);

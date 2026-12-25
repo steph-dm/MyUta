@@ -1,22 +1,15 @@
 import { useState } from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
 import { Input } from "./input";
 
-/** jsdom has no steppers. Like Chromium: after all listeners, only focused and writable. */
-function stepLikeTheBrowser(e: Event) {
-  const field = e.target;
-  if (!(field instanceof HTMLInputElement) || field.type !== "number") return;
-  if (field !== document.activeElement || field.readOnly || field.disabled) return;
-  fireEvent.change(field, { target: { value: String(Number(field.value) - 1) } });
-}
-
-function Field({ type }: { type: string }) {
-  const [value, setValue] = useState("85.5");
+function Score() {
+  const [value, setValue] = useState("");
   return (
     <Input
-      aria-label="field"
-      type={type}
+      aria-label="score"
+      type="number"
       value={value}
       onChange={(e) => setValue(e.target.value)}
     />
@@ -24,40 +17,18 @@ function Field({ type }: { type: string }) {
 }
 
 describe("Input", () => {
-  beforeEach(() => window.addEventListener("wheel", stepLikeTheBrowser));
-  afterEach(() => {
-    window.removeEventListener("wheel", stepLikeTheBrowser);
-    vi.useRealTimers();
-  });
-
-  it("keeps the number, the focus and the scrolling when the wheel turns over it", () => {
-    vi.useFakeTimers();
-    render(<Field type="number" />);
-    const field = screen.getByLabelText<HTMLInputElement>("field");
-    act(() => field.focus());
-    // several steps of the wheel before the browser gets to anything else
-    const notCancelled = [100, 100, -100].map((deltaY) => fireEvent.wheel(field, { deltaY }));
-    expect(field).toHaveValue(85.5);
-    expect(notCancelled).toEqual([true, true, true]); // cancelling would stop the scrolling too
+  // The wheel must not step a number either; the stylesheet sees to that (test/styles.test.tsx).
+  it("takes every digit typed while the wheel turns over it", async () => {
+    const user = userEvent.setup({ delay: null });
+    render(<Score />);
+    const field = screen.getByLabelText<HTMLInputElement>("score");
+    await user.click(field);
+    for (const digit of "87.654") {
+      expect(fireEvent.wheel(field, { deltaY: 3 })).toBe(true); // cancelled would not scroll
+      expect(field.readOnly).toBe(false);
+      await user.keyboard(digit);
+    }
+    expect(field).toHaveValue(87.654);
     expect(field).toHaveFocus();
-    act(() => vi.runAllTimers());
-    expect(field.readOnly).toBe(false); // typing and the arrow keys work again
-  });
-
-  it("leaves other fields and a read-only field as they are", () => {
-    vi.useFakeTimers();
-    render(
-      <>
-        <Field type="text" />
-        <Input aria-label="fixed" type="number" readOnly value="1" />
-      </>,
-    );
-    const text = screen.getByLabelText<HTMLInputElement>("field");
-    const fixed = screen.getByLabelText<HTMLInputElement>("fixed");
-    fireEvent.wheel(text, { deltaY: 100 });
-    expect(text.readOnly).toBe(false);
-    fireEvent.wheel(fixed, { deltaY: 100 });
-    act(() => vi.runAllTimers());
-    expect(fixed.readOnly).toBe(true);
   });
 });

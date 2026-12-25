@@ -64,6 +64,15 @@ describe("44px targets on phones, tablets and touch screens", () => {
   });
 });
 
+describe("a number field", () => {
+  // The browser steps a focused one by wheel only while its arrows are part of the layout.
+  it("has no arrows, so the wheel scrolls the form and leaves the number alone", async () => {
+    const css = await compile("");
+    const arrows = /^input\[type="number"\]::-webkit-inner-spin-button$/;
+    expect(values(css, arrows, "display")).toEqual([{ media: "screen and paper", value: "none" }]);
+  });
+});
+
 describe("the brand link on public pages", () => {
   it.each([
     ["landing page", <Landing key="l" />],
