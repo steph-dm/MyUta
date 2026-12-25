@@ -17,7 +17,8 @@ export const NAMESPACES = [
 // Each language/namespace is its own chunk; only the active language is downloaded.
 const files = import.meta.glob<{ default: Record<string, unknown> }>("./locales/*/*.json");
 
-i18n
+/** Settles once the translations are loaded, or have failed to load. */
+export const i18nReady = i18n
   .use({
     type: "backend",
     read(language: string, namespace: string, callback: (err: unknown, data: unknown) => void) {

@@ -5,7 +5,7 @@ import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import { PageSkeleton } from "@/components/shared/chrome";
 import { pages } from "@/router-preload";
 
-const AppLayout = lazy(() => import("@/components/layout/AppLayout"));
+const AppLayout = lazy(pages.layout);
 const Landing = lazy(pages.landing);
 const Demo = lazy(pages.demo);
 const Login = lazy(pages.login);
