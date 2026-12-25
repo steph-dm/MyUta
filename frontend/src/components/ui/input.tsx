@@ -2,8 +2,21 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+/**
+ * In a focused number field the browser takes the wheel as "one step up or down": the value
+ * changes and the form stays where it is. It leaves a read-only field alone and scrolls, so
+ * the field is read-only until the browser has dealt with this event. The focus stays.
+ */
+function scrollInsteadOfStepping(field: HTMLInputElement) {
+  if (field.type !== "number" || field.readOnly) return;
+  field.readOnly = true;
+  setTimeout(() => {
+    field.readOnly = false;
+  });
+}
+
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
-  ({ className, type, ...props }, ref) => (
+  ({ className, type, onWheel, ...props }, ref) => (
     <input
       type={type}
       className={cn(
@@ -11,6 +24,10 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
         className,
       )}
       ref={ref}
+      onWheel={(e) => {
+        onWheel?.(e);
+        scrollInsteadOfStepping(e.currentTarget);
+      }}
       {...props}
     />
   ),
