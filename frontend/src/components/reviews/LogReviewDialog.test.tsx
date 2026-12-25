@@ -338,6 +338,29 @@ describe("messages while the dialog is open", () => {
 });
 
 describe("choosing artist and song", () => {
+  const answer = (title: string) => ({
+    __typename: "Review",
+    id: "r1",
+    date: "2026-12-24",
+    score: 81.5,
+    machineType: "DAM",
+    keyChange: 0,
+    variant: null,
+    issues: [],
+    notes: null,
+    isPersonalBest: true,
+    createdAt: "2026-12-24T00:00:00Z",
+    details: null,
+    song: {
+      __typename: "Song",
+      id: "new",
+      title,
+      genres: ["ANIME"],
+      youtubeUrl: "https://youtu.be/aaaaaaaaaaa",
+      artist: { __typename: "Artist", id: "a1", name: "YOASOBI" },
+    },
+  });
+
   it("does not claim that an artist is missing when the search failed", async () => {
     renderWithProviders(<LogReviewDialog open onOpenChange={() => undefined} />, [
       {
@@ -373,28 +396,6 @@ describe("choosing artist and song", () => {
   });
 
   it("does not carry a new song's genres and link over to the next new song", async () => {
-    const answer = (title: string) => ({
-      __typename: "Review",
-      id: "r1",
-      date: "2026-12-24",
-      score: 81.5,
-      machineType: "DAM",
-      keyChange: 0,
-      variant: null,
-      issues: [],
-      notes: null,
-      isPersonalBest: true,
-      createdAt: "2026-12-24T00:00:00Z",
-      details: null,
-      song: {
-        __typename: "Song",
-        id: "new",
-        title,
-        genres: ["ANIME"],
-        youtubeUrl: "https://youtu.be/aaaaaaaaaaa",
-        artist: { __typename: "Artist", id: "a1", name: "YOASOBI" },
-      },
-    });
     renderWithProviders(
       <LogReviewDialog
         open
@@ -425,5 +426,34 @@ describe("choosing artist and song", () => {
     fireEvent.click(await screen.findByRole("option", { name: /Second/ }));
     expect(await screen.findByLabelText(/YouTube/)).toHaveValue("");
     expect(screen.queryByRole("button", { name: "Remove Anime" })).not.toBeInTheDocument();
+  });
+
+  it("knows a new song right after 'Save & sing again'", async () => {
+    renderWithProviders(
+      <LogReviewDialog
+        open
+        onOpenChange={() => undefined}
+        preset={{ artist: { id: "a1", name: "YOASOBI" }, song: { title: "First" } }}
+      />,
+      [
+        { ...songsMock([]), maxUsageCount: 1 },
+        songsMock([{ id: "new", title: "First" }]),
+        {
+          request: { query: LOG_REVIEW },
+          variableMatcher: () => true,
+          result: { data: { logReview: answer("First") } },
+        },
+      ],
+    );
+    fireEvent.click(await screen.findByRole("combobox", { name: "Genres" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Anime" }));
+    fireEvent.change(screen.getByLabelText("Score (0–100)"), { target: { value: "81.5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save & sing again", hidden: true }));
+    await waitFor(() => expect(screen.getByLabelText("Score (0–100)")).toHaveFocus());
+
+    fireEvent.click(screen.getByRole("combobox", { name: "Song" }));
+    fireEvent.change(await screen.findByPlaceholderText(/song/i), { target: { value: "First" } });
+    expect(await screen.findByRole("option", { name: "First" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Add/ })).not.toBeInTheDocument();
   });
 });

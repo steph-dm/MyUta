@@ -148,7 +148,7 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
   const tooLarge = !!attachment && attachment.file.size > maxUploadBytes;
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
-  const [logReview, { loading }] = useMutation(LOG_REVIEW, { refetchQueries: REVIEW_LISTS });
+  const [logReview, { loading }] = useMutation(LOG_REVIEW);
 
   const isNewSong = !!song && !song.id;
   const touch = () => setDirty(true);
@@ -339,6 +339,9 @@ function LogReviewForm({ open, onOpenChange, preset, initialImage }: Props) {
       }
       const { data } = await logReview({
         variables: { ...variables, song: { ...variables.song, requestId: attempt.current?.id } },
+        // "Save & sing again" keeps the song list open; it has to learn about a new song
+        refetchQueries:
+          repeat && isNewSong && artist!.id ? [...REVIEW_LISTS, "ArtistSongOptions"] : REVIEW_LISTS,
       });
       attempt.current = null;
       trackEvent({
