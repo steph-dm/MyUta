@@ -31,7 +31,8 @@ on the internet, or `TRUSTED_PROXIES` covering untrusted networks), social engin
   GraphQL is POST-only.
 - Client IP for rate limits comes from `X-Real-IP`/`X-Forwarded-For` only when the direct
   peer is in `TRUSTED_PROXIES` or is the loopback address (a proxy on the same host).
-  The resolved address is logged as `client_ip` in the access log.
+  The resolved address is logged as `client_ip` in the access log. For IPv6 the limits count
+  the /64 network, because one connection can use every address in it.
 - Queries are limited by cost, depth and number of root fields; request bodies by size.
 
 ## Federated accounts

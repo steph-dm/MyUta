@@ -19,7 +19,8 @@ func WithClientIP(ctx context.Context, ip string) context.Context {
 	return context.WithValue(ctx, clientIPKey, ip)
 }
 
-// ClientIP returns the resolved client address ("unknown" outside a request).
+// ClientIP returns the client address for rate limits: the /64 network for IPv6
+// ("unknown" outside a request).
 func ClientIP(ctx context.Context) string {
 	if ip, ok := ctx.Value(clientIPKey).(string); ok && ip != "" {
 		return ip

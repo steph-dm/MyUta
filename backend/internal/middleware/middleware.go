@@ -265,7 +265,7 @@ func BodyLimit(jsonLimit, uploadLimit int64) func(http.Handler) http.Handler {
 
 // --- client address -----------------------------------------------------------------------------------
 
-// RequestFacts stores the client address (see ResolveClientIP), the user
+// RequestFacts stores the rate-limit key of the client (see limitKey), the user
 // agent and the response writer in the context for the services.
 func RequestFacts(trusted []netip.Prefix) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -276,7 +276,7 @@ func RequestFacts(trusted []netip.Prefix) func(http.Handler) http.Handler {
 				a.ClientIP = ip // logged, so proxy settings can be checked
 				a.mu.Unlock()
 			}
-			ctx := reqctx.WithClientIP(r.Context(), ip)
+			ctx := reqctx.WithClientIP(r.Context(), limitKey(ip))
 			ctx = reqctx.WithUserAgent(ctx, r.UserAgent())
 			ctx = reqctx.WithResponseWriter(ctx, w)
 			next.ServeHTTP(w, r.WithContext(ctx))
@@ -284,7 +284,22 @@ func RequestFacts(trusted []netip.Prefix) func(http.Handler) http.Handler {
 	}
 }
 
-// ResolveClientIP returns the address used as the rate-limit key. Forwarding
+// limitKey is what the limits per client address count. One IPv6 connection
+// usually owns a whole /64 and can change its address inside it at will, so
+// the network counts; an IPv4 address counts as it is.
+func limitKey(ip string) string {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil || addr.Is4() {
+		return ip
+	}
+	p, err := addr.WithZone("").Prefix(64)
+	if err != nil {
+		return ip
+	}
+	return p.String()
+}
+
+// ResolveClientIP returns the client's address. Forwarding
 // headers are honoured only when the direct peer is a trusted proxy:
 // X-Real-IP first (nginx overwrites it), otherwise the right-most
 // X-Forwarded-For entry that is not one of our proxies.

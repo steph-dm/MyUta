@@ -1,11 +1,16 @@
 package middleware
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/steph-dm/MyUta/backend/internal/ratelimit"
+	"github.com/steph-dm/MyUta/backend/internal/reqctx"
 )
 
 func TestResolveClientIP(t *testing.T) {
@@ -34,6 +39,43 @@ func TestResolveClientIP(t *testing.T) {
 				t.Errorf("got %s, want %s", got, c.want)
 			}
 		})
+	}
+}
+
+func TestLimitKeyPerClient(t *testing.T) {
+	limiter := ratelimit.New()
+	defer limiter.Close()
+	rule := ratelimit.Rule{Name: "test", Limit: 1, Window: time.Hour}
+	var logged string
+	h := RequestFacts([]netip.Prefix{netip.MustParsePrefix("172.16.0.0/12")})(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		logged = Access(r.Context()).ClientIP
+		if limiter.Take(rule, reqctx.ClientIP(r.Context())) != nil {
+			w.WriteHeader(http.StatusTooManyRequests)
+		}
+	}))
+	for _, c := range []struct {
+		name, realIP string
+		limited      bool
+	}{
+		{"IPv6 visitor", "2001:db8:1:2::1", false},
+		{"another address of the same /64", "2001:db8:1:2:ffff::9", true},
+		{"the next /64", "2001:db8:1:3::1", false},
+		{"IPv4 visitor", "203.0.113.9", false},
+		{"the IPv4 neighbour", "203.0.113.10", false},
+		{"the first IPv4 visitor, written as IPv6", "::ffff:203.0.113.9", true},
+	} {
+		r := httptest.NewRequest(http.MethodPost, "/graphql", nil)
+		r.RemoteAddr = "172.18.0.4:5555"
+		r.Header.Set("X-Real-IP", c.realIP)
+		r = r.WithContext(context.WithValue(r.Context(), accessKey{}, &AccessInfo{}))
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		if got := rec.Code == http.StatusTooManyRequests; got != c.limited {
+			t.Errorf("%s: limited %v, want %v", c.name, got, c.limited)
+		}
+		if want := netip.MustParseAddr(c.realIP).Unmap().String(); logged != want {
+			t.Errorf("%s: logged %s, want the full address %s", c.name, logged, want)
+		}
 	}
 }
 
