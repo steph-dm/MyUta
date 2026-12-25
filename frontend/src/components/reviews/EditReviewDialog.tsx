@@ -83,7 +83,8 @@ function EditReviewForm({ review, song, onClose }: Props & { review: ReviewCoreF
             )}
           </DialogHeader>
           <form onSubmit={submit} className="flex flex-col flex-1 min-h-0" noValidate>
-            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+            {/* its own background lets the browser scroll it as one layer, without redrawing */}
+            <div className="flex-1 overflow-y-auto bg-card px-5 py-4 space-y-4">
               <ReviewFields value={values} onChange={setValues} errors={errors} />
             </div>
             <div className="shrink-0 space-y-2.5 border-t border-border bg-rail/85 px-5 py-3">

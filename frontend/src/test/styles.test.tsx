@@ -9,6 +9,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 import config from "../../tailwind.config.cjs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Command, CommandList } from "@/components/ui/command";
+import EditReviewDialog from "@/components/reviews/EditReviewDialog";
+import LogReviewDialog from "@/components/reviews/LogReviewDialog";
 import AuthShell from "@/pages/auth/AuthShell";
 import Demo from "@/pages/Demo";
 import Landing from "@/pages/Landing";
@@ -118,5 +121,50 @@ describe("the page behind an open dialog", () => {
     expect(values(css, /has\(body\[data-scroll-locked\]\)/, "scrollbar-gutter")[0]?.value).toBe(
       "stable",
     );
+  });
+});
+
+/*
+ * On screens below 150% scaling Chromium gives a scrolling area a layer of its own only if it
+ * has an opaque background; without one, every step of the wheel redraws it.
+ */
+describe("areas that scroll inside a dialog have an opaque background, the one around them", () => {
+  const backgrounds = async (el: Element) =>
+    values(await compile(el.className), /^\.bg-/, "background-color").map((v) => v.value);
+  const take = {
+    id: "r1",
+    date: "2026-12-01",
+    score: 90,
+    machineType: "DAM" as const,
+    keyChange: 0,
+    variant: null,
+    issues: [],
+    notes: null,
+    details: null,
+  };
+
+  it.each([
+    ["Log a take", <LogReviewDialog key="l" open onOpenChange={() => undefined} />],
+    [
+      "Edit take",
+      <EditReviewDialog key="e" review={take as never} song={null} onClose={() => undefined} />,
+    ],
+  ])("%s", async (_name, dialog) => {
+    renderWithProviders(dialog);
+    const around = await screen.findByRole("dialog");
+    const area = around.querySelector("form > .overflow-y-auto")!;
+    expect(await backgrounds(area)).toEqual(["hsl(var(--card))"]);
+    expect(await backgrounds(area)).toEqual(await backgrounds(around));
+  });
+
+  it("lists to choose from", async () => {
+    render(
+      <Command>
+        <CommandList />
+      </Command>,
+    );
+    const list = document.querySelector("[cmdk-list]")!;
+    expect(await backgrounds(list)).toEqual(["hsl(var(--popover))"]);
+    expect(await backgrounds(list)).toEqual(await backgrounds(list.closest("[cmdk-root]")!));
   });
 });
