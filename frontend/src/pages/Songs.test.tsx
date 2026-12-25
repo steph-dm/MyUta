@@ -1,10 +1,24 @@
+import type { ComponentProps } from "react";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import type { FetchResult } from "@apollo/client";
 import type { MockedResponse } from "@apollo/client/testing";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SONGS } from "@/graphql/library";
 import { renderWithProviders } from "@/test/utils";
 import Songs from "./Songs";
+
+// each song card draws exactly one Card
+const cards = vi.hoisted(() => ({ drawn: 0 }));
+vi.mock("@/components/ui/card", async (original) => {
+  const real = await original<typeof import("@/components/ui/card")>();
+  return {
+    ...real,
+    Card: (p: ComponentProps<typeof real.Card>) => {
+      cards.drawn++;
+      return <real.Card {...p} />;
+    },
+  };
+});
 
 const page = (
   search: string | null,
@@ -93,5 +107,15 @@ describe("Songs while results load", () => {
     await waitFor(() => expect(screen.queryByText("No results")).not.toBeInTheDocument());
     expect(screen.queryByText("No songs yet")).not.toBeInTheDocument();
     expect(await screen.findByText("群青")).toBeInTheDocument();
+  });
+
+  it("does not draw the cards again for every letter typed", async () => {
+    renderWithProviders(<Songs />, [page(null, 0, 2, ["群青", "怪物"])]);
+    await screen.findByText("群青");
+    cards.drawn = 0;
+    for (const value of ["k", "ka", "kai"])
+      fireEvent.change(screen.getByRole("searchbox"), { target: { value } });
+    expect(screen.getByRole("searchbox")).toHaveValue("kai");
+    expect(cards.drawn).toBe(0);
   });
 });
