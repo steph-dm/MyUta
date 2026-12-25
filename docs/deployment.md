@@ -35,8 +35,18 @@ Backend (see `backend/.env.example` for all of them):
 | `YOUTUBE_API_KEY`, `ANTHROPIC_API_KEY`, `SMTP_*` | | optional features; hidden in the UI when unset |
 
 Frontend (runtime, nginx): `BACKEND_URL`, `NGINX_RESOLVER` (DNS server used to look up the
-backend at request time), `REAL_IP_FROM`, `CSP_ANALYTICS_ORIGIN`. Build time:
+backend at request time), `REAL_IP_FROM`, `REAL_IP_HEADER`, `CSP_ANALYTICS_ORIGIN`. Build time:
 `VITE_UMAMI_SCRIPT_URL`, `VITE_UMAMI_WEBSITE_ID`.
+
+`REAL_IP_HEADER` names the header in which the proxy in `REAL_IP_FROM` passes on the visitor's
+address:
+
+- `X-Forwarded-For` (default): the last address in the list that is not in `REAL_IP_FROM`
+  counts. Right for a proxy that adds the visitor's address at the end.
+- `X-Real-IP`: use it **only where the proxy overwrites this header**. If it passes on what the
+  visitor sent, everybody can choose an address and avoid the rate limits.
+
+The container does not start with any other name.
 
 ## Railway
 
@@ -50,13 +60,15 @@ backend at request time), `REAL_IP_FROM`, `CSP_ANALYTICS_ORIGIN`. Build time:
 3. Frontend variables: `BACKEND_URL=http://${{backend.RAILWAY_PRIVATE_DOMAIN}}:4000`,
    `NGINX_RESOLVER` = Railway's internal DNS server (check Railway's private-networking
    documentation for the current address; it is an IPv6 address, written in brackets, e.g.
-   `[fd12::10]`), `REAL_IP_FROM` = the range Railway's edge proxy connects from (look at the
-   peer addresses in the frontend logs), build variables for Umami if wanted.
+   `[fd12::10]`), `REAL_IP_FROM=100.64.0.0/10` (the range Railway's edge proxy has been
+   seen to connect from; Railway does not promise it, so verify it as described below),
+   `REAL_IP_HEADER=X-Real-IP` (Railway overwrites it; its `X-Forwarded-For` can end with an
+   address of the edge, which many visitors share), build variables for Umami if wanted.
 4. Health checks: backend `/healthz` (includes the database), frontend `/nginx-health`.
 
 Verify after the first deploy: open the app from two different networks (e.g. Wi-Fi and a
 phone on mobile data) and compare the `client_ip` field in the backend's request logs. If
-every request shows the same address, `REAL_IP_FROM` (frontend) or `TRUSTED_PROXIES`
+every request shows the same address, `REAL_IP_FROM`, `REAL_IP_HEADER` (frontend) or `TRUSTED_PROXIES`
 (backend) is not right, and all users would share one rate-limit budget.
 
 ## Installing the app and sharing photos (Android)
@@ -87,7 +99,7 @@ automatically, so take a backup and rehearse first.
    and take a new dump. To see what the migration did (merged duplicates, row counts), run the
    SQL file in `psql` inside `BEGIN; … ROLLBACK;`; it prints NOTICE lines.
 3. **Configure** the new variables (`APP_ENV`, a new `JWT_SECRET`, `CORS_ORIGINS`,
-   `FRONTEND_URL`, `TRUSTED_PROXIES`, frontend `NGINX_RESOLVER`/`REAL_IP_FROM`).
+   `FRONTEND_URL`, `TRUSTED_PROXIES`, frontend `NGINX_RESOLVER`/`REAL_IP_FROM`/`REAL_IP_HEADER`).
 4. **Deploy** both services. Migrations run on start (an advisory lock prevents two
    instances from migrating at once), or run `/app/migrate up` as a pre-deploy step.
 5. Everyone signs in again once (the session system changed).

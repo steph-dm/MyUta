@@ -70,6 +70,7 @@ services:
       BACKEND_URL: http://backend:4000
       NGINX_RESOLVER: 127.0.0.11
       REAL_IP_FROM: ${REAL_IP_FROM:-127.0.0.1/32}
+      REAL_IP_HEADER: ${REAL_IP_HEADER:-X-Forwarded-For}
       CSP_ANALYTICS_ORIGIN: ${CSP_ANALYTICS_ORIGIN:-}
     ports:
       - "${FRONTEND_PORT:-3000}:8080"

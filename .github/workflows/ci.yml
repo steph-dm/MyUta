@@ -163,6 +163,8 @@ jobs:
           echo "$headers" | grep -qi '^x-content-type-options: nosniff'
           echo "$headers" | grep -qi '^content-security-policy:'
           echo "$headers" | grep -qi '^strict-transport-security:'
+      - name: Client address behind a proxy
+        run: bash frontend/nginx/test-real-ip.sh myuta-frontend:ci
 
   e2e-smoke:
     runs-on: ubuntu-latest

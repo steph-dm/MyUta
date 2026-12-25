@@ -21,12 +21,14 @@ USER 101
 
 COPY nginx/default.conf /etc/nginx/templates/default.conf.template
 COPY nginx/security-headers.conf /etc/nginx/templates/snippets/security-headers.conf.template
+COPY --chmod=755 nginx/15-check-real-ip-header.sh /docker-entrypoint.d/
 COPY --from=builder /app/build /usr/share/nginx/html
 
 ENV PORT=8080 \
     BACKEND_URL=http://backend:4000 \
     NGINX_RESOLVER=127.0.0.11 \
     REAL_IP_FROM=127.0.0.1/32 \
+    REAL_IP_HEADER=X-Forwarded-For \
     CSP_ANALYTICS_ORIGIN=""
 EXPOSE 8080
 

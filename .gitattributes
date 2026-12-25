@@ -2,3 +2,6 @@
 frontend/package-lock.json  linguist-generated
 backend/internal/graph/model/models_gen.go  linguist-generated
 backend/seed_test_data.sql  linguist-generated
+
+# Shell scripts run in Linux containers, also when they are built on Windows
+*.sh text eol=lf
