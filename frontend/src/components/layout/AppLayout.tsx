@@ -434,7 +434,7 @@ export default function AppLayout() {
         <>
           <OpenLayer />
           <div
-            className="fixed inset-0 bg-[var(--k-scrim)] backdrop-blur-[2px] z-40"
+            className="fixed inset-0 bg-[var(--k-scrim)] z-40"
             aria-hidden="true"
             onClick={closeDrawer}
           />

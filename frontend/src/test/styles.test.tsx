@@ -10,6 +10,7 @@ import config from "../../tailwind.config.cjs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Command, CommandList } from "@/components/ui/command";
+import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import EditReviewDialog from "@/components/reviews/EditReviewDialog";
 import LogReviewDialog from "@/components/reviews/LogReviewDialog";
 import AuthShell from "@/pages/auth/AuthShell";
@@ -166,5 +167,35 @@ describe("areas that scroll inside a dialog have an opaque background, the one a
     const list = document.querySelector("[cmdk-list]")!;
     expect(await backgrounds(list)).toEqual(["hsl(var(--popover))"]);
     expect(await backgrounds(list)).toEqual(await backgrounds(list.closest("[cmdk-root]")!));
+  });
+});
+
+describe("the page behind an open dialog is darkened, not blurred", () => {
+  // Without graphics acceleration a blur is computed again on every frame of scrolling.
+  const noop = () => undefined;
+  it.each([
+    ["dialog", "dialog", <LogReviewDialog key="l" open onOpenChange={noop} />],
+    [
+      "question",
+      "alertdialog",
+      <ConfirmDialog
+        key="c"
+        open
+        onOpenChange={noop}
+        title="Delete?"
+        description="x"
+        confirmLabel="Delete"
+        onConfirm={noop}
+      />,
+    ],
+  ])("%s", async (_name, role, ui) => {
+    renderWithProviders(ui);
+    await screen.findByRole(role);
+    const layer = document.querySelector('[class*="--k-scrim"]')!;
+    const css = await compile(layer.className);
+    expect(values(css, /^\.bg-/, "background-color").map((v) => v.value)).toEqual([
+      "var(--k-scrim)",
+    ]);
+    expect(values(css, /./, "backdrop-filter")).toEqual([]);
   });
 });
