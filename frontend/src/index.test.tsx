@@ -125,6 +125,8 @@ describe("the start of the app", () => {
     await start("/dashboard", never);
     finishTranslations();
     await waitFor(() => expect(asked).toContain("Logout"));
+    // the last page of a sign-out; it comes 0.7 s later and must not reach the next test
+    expect(await screen.findByText("You are logged out.")).toBeInTheDocument();
   });
 
   it("shows the error card when the page's code cannot be loaded", async () => {
